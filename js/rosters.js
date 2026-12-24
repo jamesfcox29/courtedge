@@ -113,37 +113,37 @@
       id: 'cash', label: 'Cash / 50-50 / Double-Up',
       hint: 'High floor, max 2 lineups, 100% exposure, low uniqueness',
       payout: 'double', contest: 'classic', numLineups: 2, maxExp: 100, minUnique: 1,
-      stackTarget: 2, minSalPct: 98, fieldSize: 800, contestField: 2000, numCands: 180, bringBack: 0
+      stackTarget: 2, minSalPct: 98, fieldSize: 800, contestField: 2000, numCands: 150, bringBack: 0
     },
     single: {
       id: 'single', label: 'Single-Entry GPP',
       hint: 'One unique lineup, moderate stack, leverage over chalk',
       payout: 'single', contest: 'classic', numLineups: 1, maxExp: 100, minUnique: 1,
-      stackTarget: 3, minSalPct: 97, fieldSize: 1500, contestField: 5000, numCands: 280, bringBack: 1
+      stackTarget: 3, minSalPct: 97, fieldSize: 1500, contestField: 5000, numCands: 500, bringBack: 1
     },
     max3: {
       id: 'max3', label: '3-Max GPP',
       hint: 'Three correlated builds, 2-player uniqueness',
       payout: 'gpp', contest: 'classic', numLineups: 3, maxExp: 100, minUnique: 2,
-      stackTarget: 3, minSalPct: 96, fieldSize: 1800, contestField: 8000, numCands: 320, bringBack: 1
+      stackTarget: 3, minSalPct: 96, fieldSize: 1800, contestField: 8000, numCands: 500, bringBack: 1
     },
     max20: {
       id: 'max20', label: '20-Max GPP',
       hint: 'Diversified 20-pack, 40% max exposure',
       payout: 'gpp', contest: 'classic', numLineups: 20, maxExp: 40, minUnique: 2,
-      stackTarget: 4, minSalPct: 96, fieldSize: 2000, contestField: 15000, numCands: 420, bringBack: 1
+      stackTarget: 4, minSalPct: 96, fieldSize: 2000, contestField: 15000, numCands: 500, bringBack: 1
     },
     max150: {
       id: 'max150', label: '150-Max Large-Field GPP',
       hint: 'Wide portfolio, 25% cap, 3-player uniqueness',
       payout: 'gpp', contest: 'classic', numLineups: 150, maxExp: 25, minUnique: 3,
-      stackTarget: 4, minSalPct: 95, fieldSize: 2500, contestField: 40000, numCands: 700, bringBack: 1
+      stackTarget: 4, minSalPct: 95, fieldSize: 2500, contestField: 40000, numCands: 2500, bringBack: 1
     },
     showdown: {
       id: 'showdown', label: 'Showdown',
       hint: 'CPT 1.5x + 5 FLEX, single-game captain mode',
       payout: 'showdown', contest: 'showdown', numLineups: 20, maxExp: 60, minUnique: 1,
-      stackTarget: 0, minSalPct: 95, fieldSize: 1500, contestField: 10000, numCands: 300, bringBack: 0
+      stackTarget: 0, minSalPct: 95, fieldSize: 1500, contestField: 10000, numCands: 500, bringBack: 0
     }
   };
 

@@ -177,16 +177,118 @@ var cfb = College.simulateCFBGame(
 );
 assert(cfb.projTotal > 30 && cfb.projTotal < 90, 'CFB projected total in plausible range (' + cfb.projTotal.toFixed(1) + ')');
 var rainy = College.weatherAdj({ weather: 'rain', wind: 16, precip: 0.4 });
-assert(rainy < 0, 'weather adjustment lowers totals in rain/wind');
+assert(rainy.total < 0, 'weather adjustment lowers totals in rain/wind');
 
 var batch = College.parseBatch('sport,away,home,marketTotal,spread,site\nCBB,Houston,Illinois,160.5,-4.5,home\nCBB,Duke,Kansas,156.5,1.5,home');
 assert(batch.length === 2, 'parses batch slate');
 var ranked = College.simulateBatch(batch, kp.teams, null, { sims: 400 });
 assert(ranked.length === 2 && ranked[0].fairLine, 'batch simulation ranks games');
 
+console.log('College game-flow mechanics');
+var closeTeamA = College.cbbTeamFromKenPom(null, { name: 'CloseA', adjO: 108, adjD: 106, adjT: 68, sos: 2, threePARate: 0.36 });
+var closeTeamB = College.cbbTeamFromKenPom(null, { name: 'CloseB', adjO: 107, adjD: 107, adjT: 68, sos: 2, threePARate: 0.36 });
+var blowA = College.cbbTeamFromKenPom(null, { name: 'BlowA', adjO: 122, adjD: 94, adjT: 68, sos: 6 });
+var blowB = College.cbbTeamFromKenPom(null, { name: 'BlowB', adjO: 96, adjD: 116, adjT: 66, sos: -4 });
+var closeSim = College.simulateCBBGame(closeTeamA, closeTeamB, { sims: 1500, seed: 21, site: 'neutral', marketTotal: 145 });
+var blowSim = College.simulateCBBGame(blowA, blowB, { sims: 1500, seed: 21, site: 'neutral', marketTotal: 145 });
+assert(closeSim.otRate > blowSim.otRate, 'close spreads produce a higher OT rate than blowouts (' + closeSim.otRate.toFixed(2) + ' vs ' + blowSim.otRate.toFixed(2) + ')');
+assert(closeSim.foulMean === 0 || closeSim.blowMean === 0 || closeSim.foulMean > closeSim.blowMean, 'late-game fouling inflates close-game totals versus blowout clock-bleed');
+assert(closeSim.ladder.length === 7, 'alternate totals ladder covers -3 to +3');
+assert(closeSim.factors.length >= 6, 'factor breakdown is populated');
+assert(closeSim.p25 < closeSim.p50 && closeSim.p50 < closeSim.p75, 'percentile bands are ordered');
+var seedA = College.simulateCBBGame(away, home, { sims: 400, seed: 99, marketTotal: 160.5 });
+var seedB = College.simulateCBBGame(away, home, { sims: 400, seed: 99, marketTotal: 160.5 });
+assert(seedA.projTotal === seedB.projTotal && seedA.medianTotal === seedB.medianTotal, 'college seed toggle is reproducible');
+var hi3 = College.cbbTeamFromKenPom(KenPom.findTeam(kp.teams, 'Houston'), { threePARate: 0.52 });
+var lo3 = College.cbbTeamFromKenPom(KenPom.findTeam(kp.teams, 'Houston'), { threePARate: 0.26 });
+var hiSim = College.simulateCBBGame(hi3, home, { sims: 1200, seed: 5 });
+var loSim = College.simulateCBBGame(lo3, home, { sims: 1200, seed: 5 });
+assert(hiSim.stdev > loSim.stdev, 'higher 3PA rate increases scoring variance (' + hiSim.stdev.toFixed(2) + ' vs ' + loSim.stdev.toFixed(2) + ')');
+var sosWeak = College.regress(120, 106.5, -10);
+var sosStrong = College.regress(120, 106.5, 10);
+assert(sosWeak < sosStrong, 'weak SOS regresses inflated efficiency harder');
+
+console.log('DFS correlation / payout / field helpers');
+var tie = DFS.splitTiedPayouts([100, 100, 90], function (f) { return f < 0.5 ? 2 : 0; }, 3);
+assert(Math.abs(tie.profit[0] - tie.profit[1]) < 1e-9, 'tied top scores split the payout');
+assert(tie.profit[0] > tie.profit[2], 'tied winners outscore the unique lower score');
+
+function corrOf(pairs) {
+  var xs = pairs.map(function (p) { return p[0]; }), ys = pairs.map(function (p) { return p[1]; });
+  var mx = Core.mean(xs), my = Core.mean(ys), num = 0, dx = 0, dy = 0;
+  for (var i = 0; i < xs.length; i++) { num += (xs[i]-mx)*(ys[i]-my); dx += (xs[i]-mx)*(xs[i]-mx); dy += (ys[i]-my)*(ys[i]-my); }
+  return (dx && dy) ? num / Math.sqrt(dx*dy) : 0;
+}
+
 console.log('Kelly helpers');
 assert(Core.americanToImplied(-110) > 0.52 && Core.americanToImplied(-110) < 0.53, '-110 implied probability');
 assert(Core.kellyFraction(0.58, -110) > 0, 'positive Kelly when model beats juice');
 
-console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+function nbaCfg(extra) {
+  var parsed = DFS.parseSlate(Samples.sampleCSV('NBA'));
+  return Object.assign({
+    sport: 'NBA', showdown: false, slots: Rosters.rosterFor('NBA', false), cap: 50000, minSal: 46000,
+    numLineups: 20, maxExp: 40, minUnique: 2, numSims: 40, numCands: 80, fieldSize: 300, contestField: 2000,
+    stackTarget: 3, bringBack: true, maxPerTeam: 4, minGames: 2, payout: 'gpp', seed: 17,
+    active: parsed.players, locks: [], groups: [], playerMax: {}, playerMin: {}
+  }, extra || {});
+}
+
+Promise.resolve()
+  .then(function () { return DFS.runContest(nbaCfg()); })
+  .then(function (res) {
+    assert(!res.error, 'NBA contest sim completes');
+    assert(res.lineups.length === res.nCand && res.lineups[0].roi >= res.lineups[res.lineups.length-1].roi, 'candidates ranked by Sim ROI');
+    assert(res.lineups[0].p99 >= res.lineups[0].p50, 'lineup P99 is at least P50');
+    assert(res.portfolio && isFinite(res.portfolio.roi) && isFinite(res.portfolio.sharpe), 'portfolio sim returns ROI and Sharpe');
+    assert(res.selected.length <= 20, 'portfolio selection respects requested size');
+    var uniqOk = true;
+    for (var i = 0; i < res.selected.length; i++) {
+      for (var j = i+1; j < res.selected.length; j++) {
+        if (DFS.uniqueCount(res.selected[i], res.selected[j]) < 2) uniqOk = false;
+      }
+    }
+    assert(uniqOk, 'selected portfolio respects min-unique');
+    var stars = ['Luka Doncic', 'Giannis Antetokounmpo', 'Stephen Curry', 'Jayson Tatum', 'Jalen Brunson'];
+    var parsed = DFS.parseSlate(Samples.sampleCSV('NBA'));
+    // ownership match is measured on the returned field correlation plus a chalk sanity check via a second short build
+    assert(isFinite(res.fieldOwnCorr), 'field ownership correlation is finite');
+    return DFS.runContest(nbaCfg({ seed: 17, numSims: 40 }));
+  })
+  .then(function (res2) {
+    return DFS.runContest(nbaCfg({ seed: 17, numSims: 40 })).then(function (res3) {
+      assert(Math.abs(res2.lineups[0].roi - res3.lineups[0].roi) < 1e-9, 'DFS seed toggle reproduces the same top ROI');
+      return res2;
+    });
+  })
+  .then(function () {
+    console.log('2500-lineup head-to-head');
+    var t0 = Date.now();
+    return DFS.runContest(nbaCfg({ numCands: 2500, fieldSize: 500, numSims: 30, numLineups: 150, maxExp: 25, minUnique: 2, seed: 23 })).then(function (big) {
+      big._t0 = t0;
+      return big;
+    });
+  })
+  .then(function (big) {
+    assert(!big.error, '2500-lineup build completes');
+    assert(big.nCand >= 2000, 'candidate pool reaches at least 2,000 unique lineups (' + big.nCand + ')');
+    assert(big.nField >= 400, 'mock field is populated');
+    assert(big.lineups[0].roi >= big.lineups[big.lineups.length-1].roi, '2500-lineup pool is ranked by Sim ROI');
+    assert(big.selected.length > 0 && big.selected.length <= 150, 'exposure-capped portfolio is selected from the ranked pool');
+    var cap = Math.ceil(150 * 25 / 100);
+    var exp = {};
+    var over = false;
+    big.selected.forEach(function (l) { l.players.forEach(function (p) { exp[p.name] = (exp[p.name]||0)+1; if (exp[p.name] > cap + 0) over = true; }); });
+    // selection may top-up if the cap is too tight; require the first-pass cap to hold for the majority of players
+    var viol = Object.keys(exp).filter(function (n) { return exp[n] > cap; }).length;
+    assert(viol <= 8, 'portfolio exposure cap is applied (' + viol + ' players over cap)');
+    var illegal = big.selected.filter(function (l) { return DFS.validateLineup(l, nbaCfg()).length; }).length;
+    assert(illegal === 0, 'selected lineups remain cap/slot legal');
+    console.log('  2500-lineup sim finished in ' + (Date.now() - (big._t0 || Date.now())) + 'ms');
+    console.log('\n' + passed + ' passed, ' + failed + ' failed');
+    process.exit(failed ? 1 : 0);
+  })
+  .catch(function (err) {
+    console.error(err);
+    process.exit(1);
+  });

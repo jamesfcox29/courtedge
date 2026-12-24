@@ -70,7 +70,13 @@
       <div class="card">
         <h2>4 · Build settings</h2>
         <div class="row2">
-          <div><label class="fld" for="numLineups">Lineups</label><input type="number" id="numLineups" value="20" min="1" max="150"></div>
+          <div><label class="fld" for="numCands">Candidate pool</label>
+            <select id="numCands"><option>150</option><option selected>500</option><option>1000</option><option>2500</option></select>
+          </div>
+          <div><label class="fld" for="numLineups">Final portfolio size</label><input type="number" id="numLineups" value="20" min="1" max="2500"></div>
+        </div>
+        <div class="row2">
+          <div><label class="fld" for="fieldSize">Mock field size</label><input type="number" id="fieldSize" value="2000" min="500" max="8000" step="100"></div>
           <div><label class="fld" for="maxExp">Global max exp %</label><input type="number" id="maxExp" value="40" min="5" max="100"></div>
         </div>
         <div class="row2">
@@ -88,10 +94,11 @@
         <details class="adv">
           <summary>Advanced engine settings</summary>
           <div class="row3" style="margin-top:10px">
-            <div><label class="fld" for="numCands">Candidates</label><input type="number" id="numCands" value="420" min="50" max="1200"></div>
-            <div><label class="fld" for="fieldSize">Field sample</label><input type="number" id="fieldSize" value="2000" min="200" max="6000"></div>
+            <div><label class="fld" for="customCands">Custom pool (max 2500)</label><input type="number" id="customCands" value="" min="20" max="2500" placeholder="optional"></div>
+            <div><label class="fld" for="seed">Seed</label><input type="number" id="seed" value="2026"></div>
             <div><label class="fld" for="minSalPct">Min salary %</label><input type="number" id="minSalPct" value="96" min="80" max="100"></div>
           </div>
+          <div class="toggle"><input type="checkbox" id="useSeed" checked><label for="useSeed">Use reproducible seed</label></div>
           <div class="row2">
             <div><label class="fld" for="teamCorr">Team corr</label><input type="number" id="teamCorr" value="0.32" min="0" max="0.9" step="0.01"></div>
             <div><label class="fld" for="gameCorr">Game pace corr</label><input type="number" id="gameCorr" value="0.16" min="0" max="0.6" step="0.01"></div>
@@ -144,7 +151,7 @@
   </div>
 
   <footer>
-    <p><b>How Sim ROI works.</b> Each player’s score is drawn from a lognormal built from projection, floor, and ceiling. Game pace, same-team stacks, and pitcher/DST/goalie opposition are correlated. Candidate lineups are scored against an ownership-weighted field and paid on the selected contest curve. Treat ROI as a ranking signal.</p>
+    <p><b>How the contest sim works.</b> The lab builds up to 2,500 cap-legal candidate lineups, builds a mock field matched to projected ownership and contest type, then plays every candidate and every mock-field entry against each other on the same correlated slate. Tied scores split the payout. After ranking the pool, the final portfolio is chosen with your exposure and min-unique rules and re-simulated together.</p>
     <p>CourtEdge Labs · For entertainment. Not financial advice. Play responsibly — if gambling is a problem, call 1-800-GAMBLER.</p>
   </footer>
 </div>

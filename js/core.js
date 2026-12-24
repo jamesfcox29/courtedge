@@ -25,11 +25,33 @@
   }
 
   var _spare = null;
+  var _rng = Math.random;
+  var _seed = null;
+  function setSeed(seed) {
+    _spare = null;
+    if (seed == null || seed === '' || seed === false) {
+      _rng = Math.random;
+      _seed = null;
+      return null;
+    }
+    var s = (typeof seed === 'number' ? seed : parseInt(seed, 10)) >>> 0;
+    if (!s) s = 1;
+    _seed = s;
+    _rng = function () {
+      s |= 0;
+      s = s + 0x6D2B79F5 | 0;
+      var t = Math.imul(s ^ s >>> 15, 1 | s);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+    return _seed;
+  }
+  function random() { return _rng(); }
   function randn() {
     if (_spare !== null) { var s = _spare; _spare = null; return s; }
     var u = 0, v = 0;
-    while (u === 0) u = Math.random();
-    while (v === 0) v = Math.random();
+    while (u === 0) u = _rng();
+    while (v === 0) v = _rng();
     var m = Math.sqrt(-2 * Math.log(u));
     _spare = m * Math.sin(2 * Math.PI * v);
     return m * Math.cos(2 * Math.PI * v);
@@ -166,6 +188,9 @@
     fmt: fmt,
     pct: pct,
     randn: randn,
+    random: random,
+    setSeed: setSeed,
+    getSeed: function () { return _seed; },
     randnClip: randnClip,
     splitCSVLine: splitCSVLine,
     parseCSVRows: parseCSVRows,

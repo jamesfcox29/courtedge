@@ -11,7 +11,7 @@
 <div class="wrap wide">
   <header class="topnav" id="topnav"></header>
   <h1><span class="spark">◆</span> College Totals Predictor</h1>
-  <p class="deck">Paste a KenPom ratings or Four Factors table, pick any two teams, and simulate the over/under. CBB uses adjusted efficiency, tempo, SOS regression, home court, three-point variance, and late-game fouling. CFB uses plays, yards per play, red-zone rate, weather, and home field.</p>
+  <p class="deck">Paste a KenPom ratings or Four Factors table, pick any two teams, and simulate the over/under with a possession-based game-flow model: Four Factors, overtime, late fouls, blowout clock-bleed, SOS regression, and CFB drives with college OT.</p>
 
   <div class="grid">
     <div>
@@ -41,6 +41,10 @@
           <div class="row2">
             <div><label class="fld" for="awayInj">Away injury adj %</label><input type="number" id="awayInj" value="0" step="0.5"></div>
             <div><label class="fld" for="homeInj">Home injury adj %</label><input type="number" id="homeInj" value="0" step="0.5"></div>
+          </div>
+          <div class="row2">
+            <div><label class="fld" for="awayRest">Away rest days</label><input type="number" id="awayRest" value="2" min="0" max="8"></div>
+            <div><label class="fld" for="homeRest">Home rest days</label><input type="number" id="homeRest" value="2" min="0" max="8"></div>
           </div>
         </div>
         <div id="cfbFields" class="hidden">
@@ -79,6 +83,10 @@
           <div><label class="fld" for="site">Site</label><select id="site"><option value="home">Home</option><option value="away">Away</option><option value="neutral">Neutral</option></select></div>
           <div><label class="fld" for="sims">Simulations</label><select id="sims"><option>1000</option><option>2000</option><option selected>3000</option><option>5000</option></select></div>
         </div>
+        <div class="row2">
+          <div><label class="fld" for="seed">Seed</label><input type="number" id="seed" value="2026"></div>
+          <div class="toggle" style="margin-top:28px"><input type="checkbox" id="useSeed" checked><label for="useSeed">Use reproducible seed</label></div>
+        </div>
         <div class="file-row">
           <button class="btn primary" id="runGame" type="button" style="width:auto">Simulate game</button>
           <button class="btn gold mini" id="loadPreset" type="button">Preset matchup</button>
@@ -107,6 +115,8 @@
         <div class="summary" id="summary"></div>
         <p id="signalLine" class="hint"></p>
         <div class="chart-wrap"><canvas class="chart" id="distChart"></canvas></div>
+        <div id="factorArea" style="margin-top:14px"></div>
+        <div id="ladderArea" style="margin-top:14px"></div>
         <div id="batchArea" style="margin-top:14px"></div>
       </div>
     </div>

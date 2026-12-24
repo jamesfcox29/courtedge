@@ -122,12 +122,26 @@
       stat('Over %', r.overPct.toFixed(1) + '%') +
       stat('Under %', r.underPct.toFixed(1) + '%') +
       stat('Edge', r.edgePct.toFixed(1) + '%') +
+      stat('EV %', (r.evPct || 0).toFixed(1) + '%') +
+      stat('OT rate', (r.otRate || 0).toFixed(1) + '%') +
       stat('Signal', r.signal) +
       stat('¼ Kelly', r.units.toFixed(2) + 'u');
     $('signalLine').innerHTML = '<span class="sig-' + r.signal.toLowerCase() + '">' + r.signal + '</span> · ' +
       r.away + ' @ ' + r.home + ' · market ' + (r.marketTotal || '—') + ' · fair ' + r.fairLine.toFixed(1) +
-      ' · 10–90% range ' + r.p10.toFixed(1) + '–' + r.p90.toFixed(1);
+      ' · P10/P25/P50/P75/P90 ' + [r.p10, r.p25, r.p50, r.p75, r.p90].map(function (x) { return (x || 0).toFixed(1); }).join(' / ');
     drawChart(r);
+    var fh = '<h2>Factor breakdown</h2><div class="tbl-scroll short"><table><thead><tr><th>Factor</th><th class="num">Points</th><th>Why</th></tr></thead><tbody>';
+    (r.factors || []).forEach(function (f) {
+      fh += '<tr><td>' + f.key + '</td><td class="num">' + (f.value >= 0 ? '+' : '') + Number(f.value).toFixed(2) + '</td><td>' + f.note + '</td></tr>';
+    });
+    fh += '</tbody></table></div>';
+    $('factorArea').innerHTML = fh;
+    var lh = '<h2>Alternate totals ladder</h2><div class="tbl-scroll short"><table><thead><tr><th class="num">Line</th><th class="num">Over %</th><th class="num">Under %</th></tr></thead><tbody>';
+    (r.ladder || []).forEach(function (row) {
+      lh += '<tr><td class="num">' + row.line.toFixed(1) + '</td><td class="num">' + row.overPct.toFixed(1) + '</td><td class="num">' + row.underPct.toFixed(1) + '</td></tr>';
+    });
+    lh += '</tbody></table></div>';
+    $('ladderArea').innerHTML = lh;
   }
 
   function stat(k, v) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
@@ -140,7 +154,8 @@
       marketTotal: CECore.num($('marketTotal').value),
       spread: CECore.num($('spread').value),
       site: $('site').value,
-      odds: CECore.num($('odds').value, -110)
+      odds: CECore.num($('odds').value, -110),
+      seed: $('useSeed').checked ? CECore.int($('seed').value, 2026) : null
     };
     var result;
     if (sport === 'CFB') {
@@ -157,8 +172,8 @@
       var ak = CEKenPom.findTeam(TEAMS, $('awayTeam').value);
       var hk = CEKenPom.findTeam(TEAMS, $('homeTeam').value);
       if (!ak || !hk) { setStatus('Pick two imported teams.'); return; }
-      var a = CECollege.cbbTeamFromKenPom(ak, { injuryAdj: CECore.num($('awayInj').value) / 100 });
-      var h = CECollege.cbbTeamFromKenPom(hk, { injuryAdj: CECore.num($('homeInj').value) / 100 });
+      var a = CECollege.cbbTeamFromKenPom(ak, { injuryAdj: CECore.num($('awayInj').value) / 100, restDays: CECore.num($('awayRest').value, 2) });
+      var h = CECollege.cbbTeamFromKenPom(hk, { injuryAdj: CECore.num($('homeInj').value) / 100, restDays: CECore.num($('homeRest').value, 2) });
       result = CECollege.simulateCBBGame(a, h, opts);
     }
     renderResult(result);
@@ -177,7 +192,7 @@
       cfbMap[g.away] = CECollege.cfbTeam({ name: g.away, plays: g.awayPlays, off: g.awayOff, def: g.awayDef, rz: g.awayRZ });
       cfbMap[g.home] = CECollege.cfbTeam({ name: g.home, plays: g.homePlays, off: g.homeOff, def: g.homeDef, rz: g.homeRZ });
     });
-    BATCH = CECollege.simulateBatch(games, TEAMS, function (name) { return cfbMap[name]; }, { sims: CECore.int($('sims').value, 2000) });
+    BATCH = CECollege.simulateBatch(games, TEAMS, function (name) { return cfbMap[name]; }, { sims: CECore.int($('sims').value, 2000), seed: $('useSeed').checked ? CECore.int($('seed').value, 2026) : null, odds: CECore.num($('odds').value, -110) });
     var html = '<div class="tbl-scroll"><table><thead><tr><th>Matchup</th><th class="num">Market</th><th class="num">Fair</th><th class="num">Over %</th><th class="num">Under %</th><th class="num">Edge</th><th>Signal</th><th class="num">¼ Kelly</th></tr></thead><tbody>';
     BATCH.forEach(function (r, i) {
       html += '<tr data-i="' + i + '" style="cursor:pointer"><td>' + r.away + ' @ ' + r.home + '</td><td class="num">' + (r.marketTotal || '—') +

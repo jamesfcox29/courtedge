@@ -20,16 +20,21 @@ Parses **LineStar** exports (`DFS_ID`, `Name`, `Position`/`POS`, `Team`, `Salary
 - Sample slates for every sport, drag-and-drop CSV, DK upload as `Name (ID)` or IDs-only
 - Player pool with lock, exclude, min/max exposure, inline projection and ownership edits
 - Stacking, bring-back, fade games, min-unique lineups, and player-group rules
-- Correlated Monte Carlo (500 / 1,000 / 2,000 / 5,000 sims) in a Web Worker
-- Ranked metrics: Sim ROI %, Cash %, Top 10 %, Top 1 %, Win %, Proj Pts, Ceiling, Own %, Leverage
+- Candidate pool up to 2,500 cap-legal lineups, plus a configurable mock field matched to projected ownership
+- Head-to-head contest sim: candidates and mock-field entries play on the same correlated slate, with tie/duplicate payout splitting
+- Sport-specific correlations (NBA/CBB pace and blowout minutes, NFL/CFB stacks and DST, MLB order/pitcher, MMA opponent/finish)
+- Ranked metrics: Sim ROI %, Cash %, Top 10 %, Top 1 %, Win %, expected duplicates, Sharpe, P50/P90/P99
+- Portfolio sim: combined ROI, probability of profit, top-1% bink, P10 return, Sharpe
+- Reproducible seed toggle; 500 / 1,000 / 2,000 / 5,000 sims in a Web Worker
 
 ## College Totals Predictor
 
 Paste a table from [kenpom.com](https://kenpom.com) or upload a KenPom CSV. The importer accepts classic headers (`AdjO`, `AdjD`, `AdjT`, `AdjEM`, `SOS`) and the current site labels (`ORtg`, `DRtg`, `NetRtg`), including rank columns that appear when you copy the HTML table. A second paste of Four Factors can be merged in (`eFG%`, `TO%`, `OR%`, `FTR`, `3PA/FGA` when present).
 
-- CBB: SOS-regressed AdjO/AdjD, adjusted tempo, home court, 3PT variance, free-throw rate, late-game fouling, injury adjustments
-- CFB: plays per game, yards/play efficiency, red-zone rate, weather/wind/precipitation, home field
-- Outputs: projected score and total, median, over/under %, fair line, edge, OVER/UNDER/PASS, quarter-Kelly units, distribution chart
+- CBB possession / Four Factors engine: AdjT, TO%, OR%, eFG, 3PA rate, FTR, SOS regression, home court, rest/travel, injuries
+- Endgame model: late fouls in 2–8 point games, blowout clock-bleed, and multi-OT periods when regulation finishes tied
+- CFB drive engine: plays, YPP, explosive plays, red-zone TD vs FG, turnover short fields, weather, college OT
+- Outputs: factor breakdown, alternate totals ladder (−3 to +3), EV %, OT rate, P10–P90 bands, fair line, OVER/UNDER/PASS, quarter-Kelly, seed toggle
 - Batch CSV import for a full night of games
 
 ## Local checks

@@ -266,7 +266,11 @@
     }
     function weightOf(p, opts, teamCnt) {
       var base;
-      if (opts.mode === 'field') base = (p.own > 0 ? p.own : (p.proj / (p.salary / 1000 + 1))) + 0.01;
+      if (opts.mode === 'field') {
+        base = Math.pow((p.own > 0 ? p.own : 0.02), opts.greed > 1.1 ? 1.25 : 1.05) + 0.002;
+        if (opts.ownBudget && p._ownGap != null) base *= p._ownGap > 0 ? (2.2 + Math.min(8, p._ownGap / 4)) : 0.08;
+        if ((p.own || 0) < 0.06) base *= 0.08;
+      }
       else {
         var v = p.proj > 0 ? p.proj : 0.1;
         base = Math.pow(v, opts.greed);
@@ -275,14 +279,22 @@
       if (opts.primaryTeam && p.team === opts.primaryTeam && (teamCnt[p.team] || 0) < opts.stackTarget) base *= opts.stackBoost;
       if (opts.bringBackTeam && p.team === opts.bringBackTeam) base *= 2.2;
       if (opts.mode !== 'field' && (teamCnt[p.team] || 0) > 0 && countsCap(p)) base *= opts.stackSoft;
-      base *= (0.6 + Math.random() * opts.rand);
+      base *= (0.6 + Core.random() * opts.rand);
       return base;
     }
     function pickWeighted(list, opts, teamCnt) {
       var tot = 0, i;
+      if (opts.ownBudget && Core.random() < 0.72) {
+        var best = list[0], bestGap = -1e9;
+        for (i = 0; i < list.length; i++) {
+          var gap = list[i]._ownGap != null ? list[i]._ownGap : 0;
+          if (gap > bestGap) { bestGap = gap; best = list[i]; }
+        }
+        if (bestGap > 0) return best;
+      }
       for (i = 0; i < list.length; i++) tot += list[i]._w = weightOf(list[i], opts, teamCnt);
-      if (tot <= 0) return list[Math.floor(Math.random() * list.length)];
-      var r = Math.random() * tot;
+      if (tot <= 0) return list[Math.floor(Core.random() * list.length)];
+      var r = Core.random() * tot;
       for (i = 0; i < list.length; i++) { r -= list[i]._w; if (r <= 0) return list[i]; }
       return list[list.length - 1];
     }
@@ -358,7 +370,7 @@
       var cpt = null;
       if (locks.length) {
         var lockCpt = locks.filter(function (p) { return p.salary * 1.5 + 5 * minSal <= cap; });
-        if (lockCpt.length && Math.random() < 0.45) cpt = lockCpt[Math.floor(Math.random() * lockCpt.length)];
+        if (lockCpt.length && Core.random() < 0.45) cpt = lockCpt[Math.floor(Core.random() * lockCpt.length)];
       }
       if (!cpt) cpt = pickWeighted(cptList.slice(), { mode: opts.mode, greed: opts.greed, rand: opts.rand, stackBoost: 1, stackSoft: 1, stackTarget: 0, primaryTeam: null, leverage: opts.leverage }, {});
       used[cpt.name] = 1; sal += cpt.salary * 1.5; teamCnt[cpt.team] = 1; picks.push(cpt);
@@ -416,7 +428,7 @@
     if (!teams.length) return null;
     var tot = 0;
     teams.forEach(function (t) { byTeam[t].w = Math.pow(Math.max(byTeam[t].imp, 1), 3); tot += byTeam[t].w; });
-    var r = Math.random() * tot;
+    var r = Core.random() * tot;
     for (var i = 0; i < teams.length; i++) { r -= byTeam[teams[i]].w; if (r <= 0) return teams[i]; }
     return teams[teams.length - 1];
   }
@@ -449,8 +461,220 @@
     return errors;
   }
 
+  function isCashContest(cfg) {
+    return cfg.payout === 'double' || cfg.payout === '5050';
+  }
+
+  function posHas(p, toks) {
+    for (var i = 0; i < toks.length; i++) if (p.pos.indexOf(toks[i]) >= 0) return true;
+    return false;
+  }
+
+  function expectedDuplicates(lu, contestField) {
+    var geo = 1;
+    lu.players.forEach(function (p) { geo *= Math.max(0.004, p.own || 0.02); });
+    geo = Math.pow(geo, 1 / lu.players.length);
+    var prod = 1;
+    lu.players.forEach(function (p) { prod *= Math.max(0.008, p.own || 0.02); });
+    return Math.max(0, contestField * prod * 12000);
+  }
+
+  function lineupSalary(lu) {
+    return lu.players.reduce(function (a, p, ix) { return a + (lu.cpt === ix ? p.salary * 1.5 : p.salary); }, 0);
+  }
+
+  function rebalanceField(field, pool, cfg) {
+    var counts = {};
+    pool.forEach(function (p) { counts[p.name] = 0; });
+    field.forEach(function (lu) { lu.players.forEach(function (p) { counts[p.name] = (counts[p.name] || 0) + 1; }); });
+    var n = field.length || 1;
+    var stars = pool.slice().sort(function (a, b) { return (b.own || 0) - (a.own || 0); });
+    field.forEach(function (lu) {
+      stars.forEach(function (star) {
+        if ((counts[star.name] || 0) >= (star.own || 0) * n) return;
+        if (lu.players.some(function (p) { return p.name === star.name; })) return;
+        var slotI = -1, lowOwn = 2;
+        for (var i = 0; i < lu.players.length; i++) {
+          var slot = cfg.showdown ? 'FLEX' : cfg.slots[i];
+          if (!cfg.showdown && !Rosters.slotTest(cfg.sport, slot)(star.pos)) continue;
+          if ((lu.players[i].own || 0) < lowOwn) { lowOwn = lu.players[i].own || 0; slotI = i; }
+        }
+        if (slotI < 0) return;
+        var cur = lu.players[slotI];
+        lu.players[slotI] = star;
+        var sal = lineupSalary(lu);
+        if (sal > cfg.cap) {
+          var swapped = false;
+          for (var j = 0; j < lu.players.length && !swapped; j++) {
+            if (j === slotI) continue;
+            var other = lu.players[j];
+            var cheap = null;
+            for (var c = 0; c < pool.length; c++) {
+              var cand = pool[c];
+              if (cand.salary >= other.salary - 400) continue;
+              if (lu.players.some(function (p) { return p.name === cand.name; })) continue;
+              var slotJ = cfg.showdown ? 'FLEX' : cfg.slots[j];
+              if (!cfg.showdown && !Rosters.slotTest(cfg.sport, slotJ)(cand.pos)) continue;
+              if (!cheap || cand.salary < cheap.salary) cheap = cand;
+            }
+            if (!cheap) continue;
+            lu.players[j] = cheap;
+            if (lineupSalary(lu) <= cfg.cap) {
+              counts[other.name]--;
+              counts[cheap.name] = (counts[cheap.name] || 0) + 1;
+              swapped = true;
+            } else lu.players[j] = other;
+          }
+          if (lineupSalary(lu) > cfg.cap) {
+            lu.players[slotI] = cur;
+            return;
+          }
+        }
+        counts[cur.name]--;
+        counts[star.name] = (counts[star.name] || 0) + 1;
+        lu.sal = lineupSalary(lu);
+      });
+    });
+  }
+
+  function fieldExposureReport(field, pool) {
+    var exp = {}, n = field.length || 1;
+    field.forEach(function (lu) {
+      lu.players.forEach(function (p) { exp[p.name] = (exp[p.name] || 0) + 1; });
+    });
+    var xs = [], ys = [];
+    pool.forEach(function (p) {
+      xs.push((p.own || 0) * 100);
+      ys.push((exp[p.name] || 0) / n * 100);
+    });
+    var mx = Core.mean(xs), my = Core.mean(ys), num = 0, dx = 0, dy = 0;
+    for (var i = 0; i < xs.length; i++) {
+      num += (xs[i] - mx) * (ys[i] - my);
+      dx += (xs[i] - mx) * (xs[i] - mx);
+      dy += (ys[i] - my) * (ys[i] - my);
+    }
+    var corr = (dx > 0 && dy > 0) ? num / Math.sqrt(dx * dy) : 0;
+    return { corr: corr, fieldOwn: ys, projOwn: xs };
+  }
+
+  function splitTiedPayouts(scores, payoutFn, nEntries) {
+    var idx = [];
+    for (var i = 0; i < scores.length; i++) idx.push(i);
+    idx.sort(function (a, b) { return scores[b] - scores[a]; });
+    var profit = new Float64Array(scores.length);
+    var rank = new Int32Array(scores.length);
+    var i = 0;
+    while (i < idx.length) {
+      var j = i + 1;
+      while (j < idx.length && scores[idx[j]] === scores[idx[i]]) j++;
+      var prize = 0;
+      for (var k = i; k < j; k++) prize += payoutFn((k + 0.5) / nEntries);
+      var each = prize / (j - i);
+      for (var t = i; t < j; t++) {
+        profit[idx[t]] = each - 1;
+        rank[idx[t]] = i;
+      }
+      i = j;
+    }
+    return { profit: profit, rank: rank };
+  }
+
+  function drawCorrelatedScores(active, ctx) {
+    var P = active.length;
+    var sport = ctx.sport;
+    var g, t, i, k;
+    for (g = 0; g < ctx.nGames; g++) {
+      ctx.gameZ[g] = Core.randn();
+      for (k = 0; k < 9; k++) ctx.batZ[g][k] = Core.randn();
+    }
+    for (t = 0; t < ctx.nTeams; t++) {
+      ctx.teamZ[t] = Core.randn();
+      ctx.blowZ[t] = Core.randn();
+      ctx.scriptZ[t] = Core.randn();
+    }
+    for (i = 0; i < P; i++) {
+      var p = active[i];
+      var z = 0;
+      var game = ctx.gameOf[i], team = ctx.teamOf[i], opp = ctx.oppTeamOf[i];
+      if (sport === 'NBA' || sport === 'CBB' || sport === 'WNBA') {
+        var blow = ctx.blowZ[team];
+        var minutes = blow > 1.15 ? -0.55 : (blow < -1.15 ? 0.18 : 0);
+        var usage = posHas(p, ['PG', 'SG', 'G']) ? 0.22 * ctx.teamZ[team] : 0.12 * ctx.teamZ[team];
+        z = 0.42 * ctx.gameZ[game] + 0.38 * ctx.teamZ[team] + usage + minutes + 0.62 * Core.randn();
+      } else if (sport === 'NFL' || sport === 'CFB') {
+        if (posHas(p, ['QB'])) z = 0.28 * ctx.gameZ[game] + 0.62 * ctx.teamZ[team] + 0.55 * Core.randn();
+        else if (posHas(p, ['WR', 'TE'])) z = 0.22 * ctx.gameZ[game] + 0.58 * ctx.teamZ[team] + 0.18 * (opp >= 0 ? ctx.teamZ[opp] : 0) + 0.58 * Core.randn();
+        else if (posHas(p, ['RB'])) z = 0.18 * ctx.gameZ[game] + 0.40 * ctx.teamZ[team] + 0.28 * ctx.scriptZ[team] + 0.62 * Core.randn();
+        else if (posHas(p, ['DST', 'DEF'])) z = -0.46 * (opp >= 0 ? ctx.teamZ[opp] : 0) + 0.30 * ctx.scriptZ[team] + 0.70 * Core.randn();
+        else z = 0.25 * ctx.gameZ[game] + 0.40 * ctx.teamZ[team] + 0.75 * Core.randn();
+      } else if (sport === 'MLB') {
+        if (posHas(p, ['P', 'SP', 'RP'])) z = -0.52 * (opp >= 0 ? ctx.teamZ[opp] : 0) - 0.22 * ctx.gameZ[game] + 0.68 * Core.randn();
+        else {
+          var adj = (p.bat && ctx.batZ[game]) ? 0.16 * ctx.batZ[game][Math.max(0, Math.min(8, Math.round(p.bat) - 1))] : 0;
+          z = 0.34 * ctx.gameZ[game] + 0.46 * ctx.teamZ[team] + adj + 0.64 * Core.randn();
+        }
+      } else if (sport === 'MMA') {
+        var fight = ctx.gameZ[game];
+        var finish = Core.random();
+        var early = finish < 0.28 ? 0.85 : (finish > 0.82 ? -0.35 : 0);
+        z = (ctx.mmaSide[i] ? 1 : -1) * (0.72 * fight) + early + 0.45 * Core.randn();
+      } else {
+        z = 0.30 * ctx.gameZ[game] + 0.40 * ctx.teamZ[team] + 0.75 * Core.randn();
+        if (ctx.oppFlag[i] && opp >= 0) z = -0.48 * ctx.teamZ[opp] + 0.72 * Core.randn();
+      }
+      ctx.pScore[i] = scoreFromZ(ctx.meanArr[i], ctx.sdArr[i], z);
+    }
+  }
+
+  function scoreLineupFlat(mat, row, roster, pScore, cpt) {
+    var tot = 0, base = row * roster;
+    for (var k = 0; k < roster; k++) {
+      var v = pScore[mat[base + k]];
+      if (cpt === k) v *= 1.5;
+      tot += v;
+    }
+    return tot;
+  }
+
+  function makeScoreCtx(active, cfg, teams, teamIdx, games, gameIdx) {
+    var P = active.length;
+    function gameKeyOf(p) { return p.opp ? [p.team, p.opp].sort().join('@') : p.team; }
+    var ctx = {
+      sport: cfg.sport,
+      nGames: games.length,
+      nTeams: teams.length,
+      gameZ: new Float64Array(Math.max(1, games.length)),
+      teamZ: new Float64Array(Math.max(1, teams.length)),
+      blowZ: new Float64Array(Math.max(1, teams.length)),
+      scriptZ: new Float64Array(Math.max(1, teams.length)),
+      batZ: [],
+      pScore: new Float64Array(P),
+      meanArr: new Float64Array(P),
+      sdArr: new Float64Array(P),
+      oppFlag: new Uint8Array(P),
+      oppTeamOf: new Int32Array(P),
+      teamOf: new Int32Array(P),
+      gameOf: new Int32Array(P),
+      mmaSide: new Uint8Array(P)
+    };
+    for (var g = 0; g < Math.max(1, games.length); g++) ctx.batZ[g] = new Float64Array(9);
+    active.forEach(function (p, i) {
+      ctx.meanArr[i] = p.proj;
+      var sd = (p.ceil > 0 && p.ceil > p.floor) ? (p.ceil - p.floor) / 2.6 : p.proj * (isOppCorrPos(p, cfg.sport) ? 0.45 : 0.55);
+      ctx.sdArr[i] = sd > 0 ? sd : Math.max(1, p.proj * 0.4);
+      ctx.oppFlag[i] = isOppCorrPos(p, cfg.sport) ? 1 : 0;
+      ctx.oppTeamOf[i] = (p.opp && teamIdx[p.opp] !== undefined) ? teamIdx[p.opp] : -1;
+      ctx.teamOf[i] = teamIdx[p.team] != null ? teamIdx[p.team] : 0;
+      var gk = gameKeyOf(p);
+      ctx.gameOf[i] = gameIdx[gk] != null ? gameIdx[gk] : 0;
+      ctx.mmaSide[i] = (p.team && games[ctx.gameOf[i]] && p.team === games[ctx.gameOf[i]].teams[0]) ? 1 : 0;
+    });
+    return ctx;
+  }
+
   function runContest(cfg, onProgress) {
     return new Promise(function (resolve) {
+      if (cfg.seed != null && cfg.seed !== '') Core.setSeed(cfg.seed);
       var active = cfg.active;
       active.forEach(function (p, i) { p._i = i; });
       var teamList = {};
@@ -458,19 +682,21 @@
       var teams = Object.keys(teamList);
       var teamIdx = {};
       teams.forEach(function (t, i) { teamIdx[t] = i; });
-
       var games = buildGames(active);
       var gameIdx = {};
       games.forEach(function (g, i) { gameIdx[g.key] = i; });
-      function gameKeyOf(p) { return p.opp ? [p.team, p.opp].sort().join('@') : p.team; }
 
+      var wantCands = Core.clamp(cfg.numCands || 500, 20, 2500);
+      var fieldCfg = Object.assign({}, cfg, { minSal: Math.round(cfg.cap * 0.90) });
       var builder = makeBuilder(active, cfg);
-      var cands = [], seen = {}, tries = 0, maxTries = cfg.numCands * 50;
-      while (cands.length < cfg.numCands && tries < maxTries) {
+      var fieldBuilder = makeBuilder(active, fieldCfg);
+      var cands = [], seen = {}, tries = 0, maxTries = wantCands * 60;
+      while (cands.length < wantCands && tries < maxTries) {
         tries++;
+        if (onProgress && tries % 400 === 0) onProgress(0.02 + 0.10 * (cands.length / wantCands), 'Building candidate pool… ' + cands.length + '/' + wantCands);
         var primary = (cfg.stackTarget > 0 && !cfg.showdown) ? pickPrimaryTeam(active) : null;
         var opts = {
-          mode: 'cand', greed: 1.15, rand: 1.4, stackBoost: 6, stackSoft: 1.6, leverage: cfg.payout !== 'double' && cfg.payout !== '5050',
+          mode: 'cand', greed: 1.15, rand: 1.4, stackBoost: 6, stackSoft: 1.6, leverage: !isCashContest(cfg),
           stackTarget: cfg.stackTarget, primaryTeam: primary,
           bringBackTeam: (cfg.bringBack && primary) ? oppTeamOfPrimary(active, primary) : null,
           locks: cfg.locks
@@ -480,97 +706,86 @@
       }
       if (!cands.length) { resolve({ error: 'Could not build any valid lineup. Loosen locks/excludes, groups, or min-salary %.' }); return; }
 
-      var field = [], ftries = 0, fmaxTries = cfg.fieldSize * 30;
-      while (field.length < cfg.fieldSize && ftries < fmaxTries) {
+      var wantField = Core.clamp(cfg.fieldSize || 1500, 100, 8000);
+      var cash = isCashContest(cfg);
+      var field = [], ftries = 0, fmaxTries = wantField * 35;
+      var fieldCount = {};
+      active.forEach(function (p) { fieldCount[p.name] = 0; });
+      while (field.length < wantField && ftries < fmaxTries) {
         ftries++;
-        var fPrimary = (!cfg.showdown && Math.random() < 0.7) ? pickPrimaryTeam(active) : null;
+        if (onProgress && ftries % 500 === 0) onProgress(0.12 + 0.08 * (field.length / wantField), 'Building mock field… ' + field.length + '/' + wantField);
+        var fPrimary = (!cfg.showdown && Core.random() < (cash ? 0.45 : 0.78)) ? pickPrimaryTeam(active) : null;
+        active.forEach(function (p) {
+          var target = Math.max(1, (p.own || 0.03) * wantField);
+          p._ownGap = target - (fieldCount[p.name] || 0);
+        });
         var fopts = {
-          mode: 'field', greed: 1.0, rand: 0.8, stackBoost: 4, stackSoft: 1.3, leverage: false,
-          stackTarget: cfg.showdown ? 0 : 3, primaryTeam: fPrimary, bringBackTeam: null, locks: []
+          mode: 'field', greed: cash ? 1.25 : 1.0, rand: cash ? 0.45 : 0.85, stackBoost: cash ? 2.2 : 4.6, stackSoft: cash ? 1.1 : 1.4, leverage: false,
+          stackTarget: cfg.showdown ? 0 : (cash ? 2 : 3), primaryTeam: fPrimary,
+          bringBackTeam: (!cash && fPrimary && Core.random() < 0.55) ? oppTeamOfPrimary(active, fPrimary) : null, locks: [],
+          ownBudget: true
         };
-        var fl = builder.build(fopts); if (!fl) continue; field.push(fl);
+        var fl = fieldBuilder.build(fopts); if (!fl) continue;
+        field.push(fl);
+        fl.players.forEach(function (p) { fieldCount[p.name] = (fieldCount[p.name] || 0) + 1; });
       }
       if (field.length < 20) { resolve({ error: 'Could not model a field. Check the pool.' }); return; }
 
-      function toArr(lu) { return { m: lu.players.map(function (p) { return p._i; }), cpt: lu.cpt }; }
-      var C = cands.map(toArr), F = field.map(toArr);
-      var nC = C.length, nF = F.length, P = active.length;
-      var accProfit = new Float64Array(nC), accScore = new Float64Array(nC), accScoreSq = new Float64Array(nC);
+      var roster = cfg.showdown ? 6 : cfg.slots.length;
+      var nC = cands.length, nF = field.length;
+      var candMat = new Int16Array(nC * roster);
+      var fieldMat = new Int16Array(nF * roster);
+      var candCpt = new Int8Array(nC);
+      var fieldCpt = new Int8Array(nF);
+      var r, k, g;
+      for (r = 0; r < nC; r++) {
+        candCpt[r] = cands[r].cpt;
+        for (k = 0; k < roster; k++) candMat[r * roster + k] = cands[r].players[k]._i;
+      }
+      for (r = 0; r < nF; r++) {
+        fieldCpt[r] = field[r].cpt;
+        for (k = 0; k < roster; k++) fieldMat[r * roster + k] = field[r].players[k]._i;
+      }
+
+      var accProfit = new Float64Array(nC), accProfitSq = new Float64Array(nC);
+      var accScore = new Float64Array(nC), accScoreSq = new Float64Array(nC);
       var winCnt = new Float64Array(nC), cashCnt = new Float64Array(nC), top1Cnt = new Float64Array(nC), top10Cnt = new Float64Array(nC);
+      var scoreStore = [];
+      for (r = 0; r < nC; r++) scoreStore.push([]);
+
       var payout = Rosters.PAYOUTS[cfg.payout] || Rosters.PAYOUTS.gpp;
       var cashLine = payout.cashLine, pf = payout.fn;
-      var contestField = Math.max(cfg.contestField || nF, nF);
-
-      var pScore = new Float64Array(P);
-      var fScore = new Float64Array(nF);
-      var teamZ = new Float64Array(teams.length);
-      var gameZ = new Float64Array(games.length);
-      var rules = Rosters.rulesFor(cfg.sport);
-      var gCorr = cfg.gameCorr != null ? cfg.gameCorr : rules.gameCorr;
-      var tCorr = cfg.teamCorr != null ? cfg.teamCorr : rules.teamCorr;
-      var oCorr = cfg.oppCorr != null ? cfg.oppCorr : rules.oppCorr;
-      var rem = Math.max(0.05, 1 - gCorr - tCorr);
-      var sg = Math.sqrt(gCorr), st = Math.sqrt(tCorr), sr = Math.sqrt(rem);
-      var so = Math.sqrt(Math.min(0.6, oCorr)), so1 = Math.sqrt(1 - Math.min(0.6, oCorr));
-
-      var sdArr = new Float64Array(P), meanArr = new Float64Array(P), oppFlag = new Uint8Array(P);
-      var oppTeamOf = new Int32Array(P), teamOf = new Int32Array(P), gameOf = new Int32Array(P);
-      active.forEach(function (p, i) {
-        meanArr[i] = p.proj;
-        var sd;
-        if (p.ceil > 0 && p.ceil > p.floor) sd = (p.ceil - p.floor) / 2.6;
-        else sd = p.proj * (isOppCorrPos(p, cfg.sport) ? 0.45 : 0.55);
-        sdArr[i] = sd > 0 ? sd : Math.max(1, p.proj * 0.4);
-        oppFlag[i] = isOppCorrPos(p, cfg.sport) ? 1 : 0;
-        oppTeamOf[i] = (p.opp && teamIdx[p.opp] !== undefined) ? teamIdx[p.opp] : -1;
-        teamOf[i] = teamIdx[p.team] != null ? teamIdx[p.team] : 0;
-        var gk = gameKeyOf(p);
-        gameOf[i] = gameIdx[gk] != null ? gameIdx[gk] : 0;
-      });
-
-      var S = cfg.numSims, done = 0, CHUNK = Math.max(25, Math.floor(S / 50));
+      var contestField = Math.max(cfg.contestField || (nC + nF), nC + nF);
+      var nEntries = nC + nF;
+      var ctx = makeScoreCtx(active, cfg, teams, teamIdx, games, gameIdx);
+      var allScores = new Float32Array(nEntries);
+      var S = cfg.numSims, done = 0, CHUNK = Math.max(8, Math.floor(S / 40));
 
       function chunk() {
         var end = Math.min(done + CHUNK, S);
         for (var s = done; s < end; s++) {
-          var t, g;
-          for (g = 0; g < games.length; g++) gameZ[g] = Core.randn();
-          for (t = 0; t < teams.length; t++) teamZ[t] = Core.randn();
-          for (var i = 0; i < P; i++) {
-            var z;
-            if (oppFlag[i] && oppTeamOf[i] >= 0) {
-              z = so * (-teamZ[oppTeamOf[i]]) + so * 0.35 * (-gameZ[gameOf[i]]) + so1 * Core.randn();
-            } else {
-              z = sg * gameZ[gameOf[i]] + st * teamZ[teamOf[i]] + sr * Core.randn();
-            }
-            pScore[i] = scoreFromZ(meanArr[i], sdArr[i], z);
+          drawCorrelatedScores(active, ctx);
+          for (r = 0; r < nC; r++) {
+            allScores[r] = scoreLineupFlat(candMat, r, roster, ctx.pScore, candCpt[r]);
+            scoreStore[r].push(allScores[r]);
           }
-          for (var f = 0; f < nF; f++) {
-            var flu = F[f], m = flu.m, tot = 0;
-            for (var k = 0; k < m.length; k++) { var v = pScore[m[k]]; if (flu.cpt === k) v *= 1.5; tot += v; }
-            fScore[f] = tot;
-          }
-          Array.prototype.sort.call(fScore, function (a, b) { return a - b; });
-          for (var c = 0; c < nC; c++) {
-            var cl = C[c], cm = cl.m, ct = 0;
-            for (var kk = 0; kk < cm.length; kk++) { var vv = pScore[cm[kk]]; if (cl.cpt === kk) vv *= 1.5; ct += vv; }
-            var lo = 0, hi = nF;
-            while (lo < hi) { var mid = (lo + hi) >> 1; if (fScore[mid] <= ct) lo = mid + 1; else hi = mid; }
-            var greater = nF - lo;
-            var frac = (greater + 0.5) / (nF + 1);
-            var winFrac = 1 / contestField;
-            var mult = pf(frac);
-            var profit = mult - 1;
-            accProfit[c] += profit;
-            accScore[c] += ct; accScoreSq[c] += ct * ct;
-            if (frac <= winFrac || greater === 0 && contestField <= nF) winCnt[c]++;
-            if (frac <= 0.01) top1Cnt[c]++;
-            if (frac <= 0.10) top10Cnt[c]++;
-            if (frac <= cashLine) cashCnt[c]++;
+          for (r = 0; r < nF; r++) allScores[nC + r] = scoreLineupFlat(fieldMat, r, roster, ctx.pScore, fieldCpt[r]);
+          var paid = splitTiedPayouts(allScores, pf, nEntries);
+          for (r = 0; r < nC; r++) {
+            var profit = paid.profit[r];
+            var frac = (paid.rank[r] + 0.5) / nEntries;
+            accProfit[r] += profit;
+            accProfitSq[r] += profit * profit;
+            accScore[r] += allScores[r];
+            accScoreSq[r] += allScores[r] * allScores[r];
+            if (paid.rank[r] === 0) winCnt[r]++;
+            if (frac <= 0.01) top1Cnt[r]++;
+            if (frac <= 0.10) top10Cnt[r]++;
+            if (frac <= cashLine) cashCnt[r]++;
           }
         }
         done = end;
-        if (onProgress) onProgress(0.15 + 0.85 * (done / S), 'Simulating contest… ' + Math.round(done / S * 100) + '%');
+        if (onProgress) onProgress(0.22 + 0.70 * (done / S), 'Head-to-head contest sim… ' + Math.round(done / S * 100) + '%');
         if (done < S) setTimeout(chunk, 0);
         else finish();
       }
@@ -578,27 +793,89 @@
       function finish() {
         var out = cands.map(function (lu, c) {
           var roi = accProfit[c] / S;
+          var meanP = roi;
+          var varP = Math.max(0, accProfitSq[c] / S - meanP * meanP);
           var meanS = accScore[c] / S;
           var varS = Math.max(0, accScoreSq[c] / S - meanS * meanS);
           var proj = lu.players.reduce(function (a, p, ix) { return a + (lu.cpt === ix ? p.proj * 1.5 : p.proj); }, 0);
           var own = lu.players.reduce(function (a, p) { return a + (p.own || 0); }, 0) / lu.players.length * 100;
-          var ceil = meanS + 1.6 * Math.sqrt(varS);
-          var leverage = own > 0.2 ? (top1Cnt[c] / S * 100) / own : (top1Cnt[c] / S * 100);
+          var scores = scoreStore[c];
           return {
             players: lu.players, cpt: lu.cpt, sal: lu.sal, proj: proj,
-            simPts: meanS, ceil: ceil,
+            simPts: meanS, ceil: meanS + 1.6 * Math.sqrt(varS),
             roi: roi * 100, cash: cashCnt[c] / S * 100, win: winCnt[c] / S * 100,
             top1: top1Cnt[c] / S * 100, top10: top10Cnt[c] / S * 100,
-            own: own, leverage: leverage
+            own: own, leverage: own > 0.2 ? (top1Cnt[c] / S * 100) / own : (top1Cnt[c] / S * 100),
+            dups: expectedDuplicates(lu, contestField),
+            sharpe: varP > 1e-9 ? meanP / Math.sqrt(varP) : 0,
+            p50: Core.quantile(scores, 0.50),
+            p75: Core.quantile(scores, 0.75),
+            p90: Core.quantile(scores, 0.90),
+            p99: Core.quantile(scores, 0.99)
           };
         });
         out.sort(function (a, b) { return b.roi - a.roi; });
-        resolve({ lineups: out, nCand: nC, nField: nF, sims: S, contestField: contestField });
+        var fieldRep = fieldExposureReport(field, active);
+        var selected = selectFinal(out, cfg);
+        if (onProgress) onProgress(0.94, 'Simulating selected portfolio together…');
+        var portfolio = simulatePortfolio(selected, field, active, cfg, ctx, roster);
+        resolve({
+          lineups: out, selected: selected, portfolio: portfolio,
+          nCand: nC, nField: nF, sims: S, contestField: contestField,
+          fieldOwnCorr: fieldRep.corr, seed: cfg.seed || null
+        });
       }
 
-      if (onProgress) onProgress(0.08, 'Built ' + cands.length + ' candidates vs ' + field.length + ' field lineups');
+      if (onProgress) onProgress(0.20, 'Built ' + nC + ' candidates vs ' + nF + ' mock-field lineups');
       setTimeout(chunk, 0);
     });
+  }
+
+  function simulatePortfolio(selected, field, active, cfg, ctx, roster) {
+    var nS = selected.length, nF = field.length, S = Math.min(cfg.numSims || 1000, 2000);
+    if (!nS) return null;
+    var selMat = new Int16Array(nS * roster);
+    var fieldMat = new Int16Array(nF * roster);
+    var selCpt = new Int8Array(nS), fieldCpt = new Int8Array(nF);
+    var r, k;
+    for (r = 0; r < nS; r++) {
+      selCpt[r] = selected[r].cpt;
+      for (k = 0; k < roster; k++) selMat[r * roster + k] = selected[r].players[k]._i;
+    }
+    for (r = 0; r < nF; r++) {
+      fieldCpt[r] = field[r].cpt;
+      for (k = 0; k < roster; k++) fieldMat[r * roster + k] = field[r].players[k]._i;
+    }
+    var payout = Rosters.PAYOUTS[cfg.payout] || Rosters.PAYOUTS.gpp;
+    var nEntries = nS + nF;
+    var allScores = new Float32Array(nEntries);
+    var port = [];
+    var bink = 0, profitN = 0;
+    for (var s = 0; s < S; s++) {
+      drawCorrelatedScores(active, ctx);
+      for (r = 0; r < nS; r++) allScores[r] = scoreLineupFlat(selMat, r, roster, ctx.pScore, selCpt[r]);
+      for (r = 0; r < nF; r++) allScores[nS + r] = scoreLineupFlat(fieldMat, r, roster, ctx.pScore, fieldCpt[r]);
+      var paid = splitTiedPayouts(allScores, payout.fn, nEntries);
+      var sum = 0, anyTop = false;
+      for (r = 0; r < nS; r++) {
+        sum += paid.profit[r];
+        if ((paid.rank[r] + 0.5) / nEntries <= 0.01) anyTop = true;
+      }
+      var ret = sum / nS;
+      port.push(ret);
+      if (ret > 0) profitN++;
+      if (anyTop) bink++;
+    }
+    var mu = Core.mean(port), sd = Core.stdev(port);
+    return {
+      roi: mu * 100,
+      profitProb: profitN / S * 100,
+      bink: bink / S * 100,
+      p10: Core.quantile(port, 0.10) * 100,
+      sharpe: sd > 1e-9 ? mu / sd : 0,
+      sims: S,
+      n: nS
+    };
   }
 
   function selectFinal(lineups, cfg) {
@@ -717,6 +994,11 @@
     uniqueCount: uniqueCount,
     validateLineup: validateLineup,
     runContest: runContest,
+    simulatePortfolio: simulatePortfolio,
+    fieldExposureReport: fieldExposureReport,
+    rebalanceField: rebalanceField,
+    expectedDuplicates: expectedDuplicates,
+    splitTiedPayouts: splitTiedPayouts,
     selectFinal: selectFinal,
     exposureSummary: exposureSummary,
     exportUpload: exportUpload,

@@ -45,7 +45,11 @@
     $('minSalPct').value = p.minSalPct;
     $('fieldSize').value = p.fieldSize;
     $('contestField').value = p.contestField;
-    $('numCands').value = p.numCands;
+    var poolSel = $('numCands');
+    var want = String(p.numCands);
+    var has = Array.prototype.some.call(poolSel.options, function (o) { return o.value === want; });
+    if (has) { poolSel.value = want; $('customCands').value = ''; }
+    else { $('customCands').value = p.numCands; }
     $('bringBack').checked = !!p.bringBack;
     $('presetHint').textContent = p.hint;
   }
@@ -258,12 +262,13 @@
     return {
       sport: sport, contest: showdown ? 'showdown' : 'classic', showdown: showdown, slots: slots, cap: cap,
       minSal: Math.round(cap * (CECore.int($('minSalPct').value, 96) / 100)),
-      numLineups: Math.max(1, CECore.int($('numLineups').value, 20)),
+      numLineups: Math.max(1, Math.min(2500, CECore.int($('numLineups').value, 20))),
       maxExp: Math.max(5, CECore.int($('maxExp').value, 60)),
       minUnique: Math.max(1, CECore.int($('minUnique').value, 1)),
       numSims: CECore.int($('numSims').value, 2000),
-      numCands: Math.max(50, CECore.int($('numCands').value, 300)),
-      fieldSize: Math.max(200, CECore.int($('fieldSize').value, 1500)),
+      numCands: Math.max(20, Math.min(2500, ($('customCands').value !== '' ? CECore.int($('customCands').value, 500) : CECore.int($('numCands').value, 500)))),
+      fieldSize: Math.max(500, Math.min(8000, CECore.int($('fieldSize').value, 2000))),
+      seed: $('useSeed').checked ? CECore.int($('seed').value, 2026) : null,
       contestField: Math.max(100, CECore.int($('contestField').value, 8000)),
       teamCorr: CECore.num($('teamCorr').value, 0.32),
       gameCorr: CECore.num($('gameCorr').value, 0.16),
@@ -306,22 +311,31 @@
   function stat(k, v) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
 
   function renderResults(res, cfg) {
-    FINAL = CEDFS.selectFinal(res.lineups, cfg);
+    FINAL = res.selected && res.selected.length ? res.selected : CEDFS.selectFinal(res.lineups, cfg);
     var avgRoi = FINAL.reduce(function (a, l) { return a + l.roi; }, 0) / FINAL.length;
+    var port = res.portfolio || {};
     $('summary').innerHTML =
-      stat('Lineups', FINAL.length) +
+      stat('Pool', res.nCand.toLocaleString()) +
+      stat('Portfolio', FINAL.length) +
       stat('Best ROI', CECore.pct(res.lineups[0].roi)) +
-      stat('Avg ROI', CECore.pct(avgRoi)) +
+      stat('Port ROI', CECore.pct(port.roi || avgRoi)) +
+      stat('P(profit)', (port.profitProb || 0).toFixed(1) + '%') +
+      stat('Top-1% bink', (port.bink || 0).toFixed(1) + '%') +
+      stat('P10 return', CECore.pct(port.p10 || 0)) +
+      stat('Sharpe', (port.sharpe || 0).toFixed(2)) +
+      stat('Field own r', (res.fieldOwnCorr || 0).toFixed(2)) +
       stat('Sims', res.sims.toLocaleString()) +
-      stat('Field', res.nField.toLocaleString()) +
-      stat('Candidates', res.nCand.toLocaleString());
+      stat('Mock field', res.nField.toLocaleString());
     $('toolbar').style.display = 'flex';
-    var html = '<div class="tbl-scroll"><table><thead><tr>' +
+    var show = res.lineups.slice(0, Math.min(res.lineups.length, 250));
+    var html = '<p class="hint">Showing top ' + show.length + ' of ' + res.lineups.length + ' ranked candidates. Final portfolio below uses exposure and min-unique rules.</p>' +
+      '<div class="tbl-scroll"><table><thead><tr>' +
       '<th>#</th><th>Lineup</th><th class="num">Salary</th><th class="num">Proj</th>' +
-      '<th class="num">Sim Pts</th><th class="num">Ceiling</th><th class="num">Own %</th><th class="num">Leverage</th>' +
+      '<th class="num">Sim Pts</th><th class="num">P50</th><th class="num">P90</th><th class="num">P99</th>' +
+      '<th class="num">Own %</th><th class="num">Dups</th><th class="num">Sharpe</th>' +
       '<th class="num">ROI</th><th class="num">Cash %</th><th class="num">Top 10%</th><th class="num">Top 1%</th><th class="num">Win %</th>' +
       '</tr></thead><tbody>';
-    FINAL.forEach(function (l, i) {
+    show.forEach(function (l, i) {
       var names = l.players.map(function (p, ix) {
         var tag = cfg.showdown ? (ix === l.cpt ? 'CPT' : 'FLEX') : cfg.slots[ix];
         return '<span class="pos-tag">' + tag + '</span>' + (l.cpt === ix ? '★' : '') + p.name;
@@ -331,14 +345,23 @@
         '<td class="num">$' + l.sal.toLocaleString() + '</td>' +
         '<td class="num">' + l.proj.toFixed(1) + '</td>' +
         '<td class="num">' + l.simPts.toFixed(1) + '</td>' +
-        '<td class="num">' + l.ceil.toFixed(1) + '</td>' +
+        '<td class="num">' + (l.p50 || 0).toFixed(1) + '</td>' +
+        '<td class="num">' + (l.p90 || 0).toFixed(1) + '</td>' +
+        '<td class="num">' + (l.p99 || 0).toFixed(1) + '</td>' +
         '<td class="num">' + l.own.toFixed(1) + '</td>' +
-        '<td class="num">' + l.leverage.toFixed(2) + '</td>' +
+        '<td class="num">' + (l.dups || 0).toFixed(2) + '</td>' +
+        '<td class="num">' + (l.sharpe || 0).toFixed(2) + '</td>' +
         '<td class="num ' + (l.roi >= 0 ? 'roi-pos' : 'roi-neg') + '">' + CECore.pct(l.roi) + '</td>' +
         '<td class="num">' + l.cash.toFixed(1) + '</td>' +
         '<td class="num">' + l.top10.toFixed(1) + '</td>' +
         '<td class="num">' + l.top1.toFixed(2) + '</td>' +
         '<td class="num">' + l.win.toFixed(2) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<h2 style="margin-top:16px">Selected portfolio</h2><div class="tbl-scroll short"><table><thead><tr><th>#</th><th>Lineup</th><th class="num">ROI</th><th class="num">Cash %</th><th class="num">Sharpe</th></tr></thead><tbody>';
+    FINAL.forEach(function (l, i) {
+      var names = l.players.map(function (p) { return p.name; }).join(', ');
+      html += '<tr><td>' + (i + 1) + '</td><td style="white-space:normal">' + names + '</td><td class="num">' + CECore.pct(l.roi) + '</td><td class="num">' + l.cash.toFixed(1) + '</td><td class="num">' + (l.sharpe || 0).toFixed(2) + '</td></tr>';
     });
     html += '</tbody></table></div>';
     $('resultArea').innerHTML = html;
@@ -398,6 +421,7 @@
       presets.appendChild(b);
     });
     applyPreset('max20');
+    $('numCands').onchange = function () { $('customCands').value = ''; };
     applySportDefaults();
     bindDrop();
     renderGroups();
