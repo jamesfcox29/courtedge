@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CourtEdge Checks</title>
+<link rel="stylesheet" href="../css/courtedge.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topnav" id="topnav"></header>
+  <h1>Automated checks</h1>
+  <p class="deck">Browser-side verification of CSV import, roster constraints, KenPom parsing, and college totals simulations.</p>
+  <div class="card"><pre id="out" style="white-space:pre-wrap;margin:0;color:var(--muted)"></pre></div>
+</div>
+<script src="../js/core.js"></script>
+<script src="../js/rosters.js"></script>
+<script src="../js/samples.js"></script>
+<script src="../js/dfs-engine.js"></script>
+<script src="../js/kenpom.js"></script>
+<script src="../js/college-engine.js"></script>
+<script src="../js/nav.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  CENav.mount('tests');
+  var out = [];
+  var passed = 0, failed = 0;
+  function assert(cond, msg) {
+    if (cond) { passed++; out.push('ok   ' + msg); }
+    else { failed++; out.push('FAIL ' + msg); }
+  }
+  try {
+    var ls = CEDFS.parseSlate(CESamples.sampleCSV('NBA'));
+    assert(ls.report.source === 'linestar' || ls.players[0].id, 'NBA sample parses');
+    assert(ls.players.length > 20, 'NBA sample player count');
+    var kp = CEKenPom.parseKenPom(CEKenPom.sampleKenPomPaste());
+    assert(kp.count >= 8, 'KenPom sample parses');
+    var cbb = CECollege.simulateCBBGame(
+      CECollege.cbbTeamFromKenPom(CEKenPom.findTeam(kp.teams, 'Houston')),
+      CECollege.cbbTeamFromKenPom(CEKenPom.findTeam(kp.teams, 'Illinois')),
+      { sims: 400, marketTotal: 142.5, site: 'home' }
+    );
+    assert(cbb.projTotal > 110 && cbb.projTotal < 190, 'CBB sim total plausible');
+    var parsed = CEDFS.parseSlate(CESamples.sampleCSV('CBB'));
+    var cfg = { sport:'CBB', showdown:false, slots:CERosters.rosterFor('CBB', false), cap:50000, minSal:45000, stackTarget:2, maxPerTeam:4, minGames:2, groups:[], locks:[] };
+    var builder = CEDFS.makeBuilder(parsed.players, cfg);
+    var lu = null;
+    for (var i=0;i<80 && !lu;i++) lu = builder.build({mode:'cand',greed:1.1,rand:1.2,stackBoost:3,stackSoft:1.3,stackTarget:2,primaryTeam:null,locks:[]});
+    assert(!!lu, 'CBB builder works');
+    if (lu) assert(CEDFS.validateLineup(lu, cfg).length === 0, 'CBB lineup legal');
+  } catch (e) {
+    failed++; out.push('FAIL exception ' + e.message);
+  }
+  out.push('');
+  out.push(passed + ' passed, ' + failed + ' failed');
+  document.getElementById('out').textContent = out.join('\n');
+  document.getElementById('out').style.color = failed ? '#f87171' : '#22c55e';
+});
+</script>
+</body>
+</html>

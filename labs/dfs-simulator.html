@@ -4,200 +4,113 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CourtEdge Contest Simulator</title>
-<meta name="description" content="Monte Carlo DFS contest simulator — paste a slate, simulate ROI in the real contest, and export cap-legal DraftKings lineups. All sports, Classic + Showdown.">
-<style>
-  :root{
-    --bg:#0a0f1a; --panel:#0f172a; --panel-2:#111c30; --panel-3:#0c1526;
-    --border:#1f2a44; --text:#e2e8f0; --muted:#94a3b8; --dim:#64748b;
-    --accent:#22c55e; --accent-2:#7dd3fc; --gold:#facc15; --warn:#f87171; --link:#38bdf8;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-  .wrap{max-width:1180px;margin:0 auto;padding:24px 20px 80px}
-  header.site{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:20px;flex-wrap:wrap;gap:10px}
-  header.site a.home{color:var(--accent-2);text-decoration:none;font-size:13px;font-weight:700;letter-spacing:.5px}
-  .crumbs{color:var(--dim);font-size:12px;letter-spacing:.8px;text-transform:uppercase}
-  h1{font-size:28px;line-height:1.15;margin:6px 0 6px;font-weight:800;letter-spacing:-.5px}
-  h1 .spark{color:var(--gold)}
-  .deck{color:var(--muted);font-size:15px;margin:0 0 20px;max-width:760px}
-  h2{font-size:16px;margin:0 0 12px;color:var(--accent-2);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
-  .grid{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
-  @media(max-width:900px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
-  .card+.card{margin-top:16px}
-  label.fld{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 5px;font-weight:600}
-  label.fld:first-child{margin-top:0}
-  select,input[type=text],input[type=number],textarea{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:#05080d;color:var(--text);font-size:14px;font-family:inherit}
-  textarea{resize:vertical;min-height:110px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:9px;font-weight:800;font-size:14px;border:1px solid transparent;cursor:pointer;text-decoration:none}
-  .btn.primary{background:var(--accent);color:#04140f;box-shadow:0 6px 18px rgba(34,197,94,.22);width:100%}
-  .btn.primary:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
-  .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
-  .btn.gold{background:var(--gold);color:#1a1400}
-  .btn.mini{padding:7px 11px;font-size:12px;font-weight:700}
-  .hint{font-size:12px;color:var(--dim);margin:6px 0 0;line-height:1.45}
-  .file-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 0}
-  .chip{background:var(--panel-2);border:1px solid var(--border);border-radius:999px;padding:5px 11px;font-size:12px;color:var(--muted)}
-  .chip b{color:var(--text)}
-  .games{display:flex;flex-direction:column;gap:6px;max-height:230px;overflow:auto;margin-top:8px;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--panel-3)}
-  .game{display:flex;align-items:center;gap:9px;font-size:13px;padding:4px 6px;border-radius:6px}
-  .game:hover{background:var(--panel-2)}
-  .game input{width:auto}
-  .game .tot{margin-left:auto;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
-  .game.fade-on{background:rgba(248,113,113,.08)}
-  .game.fade-on label{color:var(--warn)}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{padding:8px 9px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
-  th{background:var(--panel);color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.4px;text-transform:uppercase;position:sticky;top:0;cursor:pointer}
-  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-  .tbl-scroll{overflow:auto;max-height:560px;border:1px solid var(--border);border-radius:10px}
-  .pos-tag{display:inline-block;background:var(--panel-2);border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-size:10px;color:var(--muted);margin-right:2px}
-  .roi-pos{color:var(--accent);font-weight:700}
-  .roi-neg{color:var(--warn)}
-  .status{font-size:13px;color:var(--muted);margin-top:10px;min-height:1.2em}
-  .progress{height:8px;border-radius:999px;background:var(--panel-2);overflow:hidden;margin-top:10px;display:none}
-  .progress.on{display:block}
-  .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .1s}
-  .summary{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
-  .stat{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:110px}
-  .stat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
-  .stat .v{font-size:20px;font-weight:800;margin-top:2px}
-  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
-  .toolbar .sp{flex:1}
-  details.adv{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
-  details.adv summary{cursor:pointer;font-size:12px;color:var(--accent-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
-  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:10px}
-  .banner{background:linear-gradient(135deg,#0f172a,#111c30);border:1px solid var(--border);border-left:4px solid var(--gold);border-radius:10px;padding:12px 15px;font-size:13px;color:var(--muted);margin-top:12px}
-  .banner b{color:var(--gold)}
-  .empty{color:var(--dim);text-align:center;padding:50px 20px;font-size:14px}
-  footer{border-top:1px solid var(--border);margin-top:40px;padding-top:16px;font-size:11px;color:var(--dim);line-height:1.6}
-  code.k{background:var(--panel-2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:12px;color:var(--accent-2)}
-</style>
+<meta name="description" content="Monte Carlo DFS contest simulator with LineStar and DraftKings CSV import, exposure controls, and DK upload export.">
+<link rel="stylesheet" href="../css/courtedge.css">
 </head>
 <body>
-<div class="wrap">
-  <header class="site">
-    <a class="home" href="/">← CourtEdge</a>
-    <div class="crumbs">Labs · Contest Simulator</div>
-  </header>
-
+<div class="wrap wide">
+  <header class="topnav" id="topnav"></header>
   <h1><span class="spark">◆</span> Contest Simulator</h1>
-  <p class="deck">Paste a slate, run a Monte Carlo simulation of the <b>actual contest you're entering</b>, and get lineups ranked by <b>simulated ROI</b>. Correlated team scoring, ownership-based field modeling, cap-legal builds, and a one-click DraftKings upload file. Works for every sport, Classic or Showdown — including the <b>fade-the-first-3-games playbook</b>.</p>
+  <p class="deck">Run a correlated Monte Carlo of the contest you are entering. Lineups rank by simulated ROI against an ownership-weighted field. Import LineStar or DraftKings CSVs, or load a sample slate and simulate immediately.</p>
 
   <div class="grid">
-    <!-- ============ LEFT: CONTROLS ============ -->
     <div>
       <div class="card">
         <h2>1 · Slate data</h2>
+        <div class="sport-pills" id="sportPills"></div>
+        <select id="sport" class="hidden">
+          <option>NBA</option><option>CBB</option><option>CFB</option><option>NFL</option>
+          <option>MLB</option><option>NHL</option><option>PGA</option><option>MMA</option><option>WNBA</option>
+        </select>
+        <div class="drop" id="dropZone" style="margin-top:12px">Drop a LineStar or DraftKings CSV here, or click to browse</div>
+        <input type="file" id="fileInput" accept=".csv,text/csv,text/plain" class="hidden">
         <div class="file-row">
-          <input type="file" id="fileInput" accept=".csv,text/csv" style="font-size:12px">
-          <button class="btn ghost mini" id="loadExample" type="button">Load example</button>
+          <button class="btn ghost mini" id="loadSample" type="button">Load sample slate</button>
+          <button class="btn gold mini" id="quickRun" type="button">Load sample &amp; simulate</button>
         </div>
-        <label class="fld" for="csvInput">…or paste CSV (LineStar / DraftKings)</label>
-        <textarea id="csvInput" placeholder="Name,Position,Team,Salary,Projected,Ceiling,Floor,ProjOwn,DFS_ID,VersusStr,VegasImplied&#10;…"></textarea>
+        <label class="fld" for="csvInput">…or paste CSV</label>
+        <textarea id="csvInput" placeholder="LineStar: Name,Position,Team,Salary,Projected,Ceiling,Floor,ProjOwn,DFS_ID,VersusStr&#10;DraftKings: Position,Name + ID,Name,ID,Roster Position,Salary,Game Info,TeamAbbrev,AvgPointsPerGame"></textarea>
         <button class="btn ghost mini" id="parseBtn" type="button" style="margin-top:8px">Parse slate →</button>
         <div class="chips" id="poolChips" style="margin-top:10px"></div>
+        <div id="mapFeedback"></div>
       </div>
 
       <div class="card">
-        <h2>2 · Contest</h2>
+        <h2>2 · Contest presets</h2>
+        <div class="preset-grid" id="presetGrid"></div>
+        <p class="hint" id="presetHint">Presets fill payout, field size, exposure, stacks, and uniqueness. Every field stays editable.</p>
         <div class="row2">
           <div>
-            <label class="fld" for="sport">Sport</label>
-            <select id="sport">
-              <option value="MLB">MLB</option>
-              <option value="NBA">NBA</option>
-              <option value="WNBA">WNBA</option>
-              <option value="NFL">NFL</option>
-              <option value="NHL">NHL</option>
-              <option value="PGA">PGA</option>
-              <option value="MMA">MMA</option>
-            </select>
+            <label class="fld" for="contest">Format</label>
+            <select id="contest"><option value="classic">Classic</option><option value="showdown">Showdown</option></select>
           </div>
           <div>
-            <label class="fld" for="contest">Format</label>
-            <select id="contest">
-              <option value="classic">Classic</option>
-              <option value="showdown">Showdown (single game)</option>
+            <label class="fld" for="payout">Payout</label>
+            <select id="payout">
+              <option value="gpp">GPP large-field</option>
+              <option value="single">Single-entry GPP</option>
+              <option value="double">Double-up</option>
+              <option value="5050">50/50</option>
+              <option value="showdown">Showdown GPP</option>
             </select>
           </div>
         </div>
-        <label class="fld" for="payout">Payout structure</label>
-        <select id="payout">
-          <option value="gpp">GPP — large-field, top-heavy</option>
-          <option value="single">GPP — single-entry (flatter)</option>
-          <option value="double">Cash — double-up (top ~44%)</option>
-          <option value="5050">Cash — 50/50</option>
-        </select>
         <div class="row2">
-          <div>
-            <label class="fld" for="entryFee">Entry fee ($)</label>
-            <input type="number" id="entryFee" value="20" min="0" step="1">
-          </div>
-          <div>
-            <label class="fld" for="salCap">Salary cap</label>
-            <input type="number" id="salCap" value="50000" step="100">
-          </div>
+          <div><label class="fld" for="salCap">Salary cap</label><input type="number" id="salCap" value="50000" step="100"></div>
+          <div><label class="fld" for="contestField">Contest field size</label><input type="number" id="contestField" value="8000"></div>
         </div>
       </div>
 
       <div class="card">
         <h2>3 · Playbook — fade games</h2>
-        <p class="hint" style="margin-top:0">Tick the games to <b>fade</b> (exclude every player in them). Everything else stays in the pool. LineStar has no start times, so pick your 3 earliest by hand — <button class="btn ghost mini" id="fadeFirst3" type="button" style="padding:3px 8px">fade first 3 listed</button></p>
+        <p class="hint" style="margin-top:0">Tick games to fade. <button class="btn ghost mini" id="fadeFirst3" type="button" style="padding:3px 8px">fade first 3 listed</button></p>
         <div class="games" id="gameList"><div class="hint" style="padding:8px">Parse a slate to see games.</div></div>
       </div>
 
       <div class="card">
         <h2>4 · Build settings</h2>
         <div class="row2">
-          <div>
-            <label class="fld" for="numLineups">Lineups to build</label>
-            <input type="number" id="numLineups" value="20" min="1" max="150">
-          </div>
-          <div>
-            <label class="fld" for="maxExp">Max exposure %</label>
-            <input type="number" id="maxExp" value="60" min="5" max="100">
+          <div><label class="fld" for="numLineups">Lineups</label><input type="number" id="numLineups" value="20" min="1" max="150"></div>
+          <div><label class="fld" for="maxExp">Global max exp %</label><input type="number" id="maxExp" value="40" min="5" max="100"></div>
+        </div>
+        <div class="row2">
+          <div><label class="fld" for="minUnique">Min unique players</label><input type="number" id="minUnique" value="2" min="1" max="8"></div>
+          <div><label class="fld" for="numSims">Simulations</label>
+            <select id="numSims"><option>500</option><option>1000</option><option selected>2000</option><option>5000</option></select>
           </div>
         </div>
+        <div class="row3">
+          <div><label class="fld" for="stackTarget">Primary stack</label><input type="number" id="stackTarget" value="3" min="0" max="6"></div>
+          <div><label class="fld" for="maxPerTeam">Max / team</label><input type="number" id="maxPerTeam" value="4" min="1" max="9"></div>
+          <div><label class="fld" for="minGames">Min games</label><input type="number" id="minGames" value="2" min="1" max="6"></div>
+        </div>
+        <div class="toggle"><input type="checkbox" id="bringBack" checked><label for="bringBack">Bring-back from the opposing team</label></div>
         <details class="adv">
           <summary>Advanced engine settings</summary>
           <div class="row3" style="margin-top:10px">
-            <div>
-              <label class="fld" for="numSims">Simulations</label>
-              <input type="number" id="numSims" value="1500" min="200" max="8000" step="100">
-            </div>
-            <div>
-              <label class="fld" for="numCands">Candidate pool</label>
-              <input type="number" id="numCands" value="300" min="50" max="1200" step="50">
-            </div>
-            <div>
-              <label class="fld" for="fieldSize">Field sample</label>
-              <input type="number" id="fieldSize" value="1500" min="200" max="6000" step="100">
-            </div>
+            <div><label class="fld" for="numCands">Candidates</label><input type="number" id="numCands" value="420" min="50" max="1200"></div>
+            <div><label class="fld" for="fieldSize">Field sample</label><input type="number" id="fieldSize" value="2000" min="200" max="6000"></div>
+            <div><label class="fld" for="minSalPct">Min salary %</label><input type="number" id="minSalPct" value="96" min="80" max="100"></div>
           </div>
-          <div class="row3" style="margin-top:4px">
-            <div>
-              <label class="fld" for="teamCorr">Team corr</label>
-              <input type="number" id="teamCorr" value="0.32" min="0" max="0.9" step="0.01">
-            </div>
-            <div>
-              <label class="fld" for="minSalPct">Min salary %</label>
-              <input type="number" id="minSalPct" value="96" min="80" max="100">
-            </div>
-            <div>
-              <label class="fld" for="stackTarget">Stack size</label>
-              <input type="number" id="stackTarget" value="4" min="0" max="6">
-            </div>
+          <div class="row2">
+            <div><label class="fld" for="teamCorr">Team corr</label><input type="number" id="teamCorr" value="0.32" min="0" max="0.9" step="0.01"></div>
+            <div><label class="fld" for="gameCorr">Game pace corr</label><input type="number" id="gameCorr" value="0.16" min="0" max="0.6" step="0.01"></div>
           </div>
-          <label class="fld" for="lockNames">Lock players (comma-sep names)</label>
-          <input type="text" id="lockNames" placeholder="Shohei Ohtani, Bobby Witt Jr.">
-          <label class="fld" for="exclNames">Exclude players (comma-sep names)</label>
-          <input type="text" id="exclNames" placeholder="">
-          <div class="toggle"><input type="checkbox" id="onlyProjected" checked><label for="onlyProjected" style="margin:0;text-transform:none;letter-spacing:0;color:var(--muted)">Only include players with a projection &gt; 0</label></div>
+          <div class="toggle"><input type="checkbox" id="onlyProjected" checked><label for="onlyProjected">Only include players with a projection &gt; 0</label></div>
         </details>
+      </div>
+
+      <div class="card">
+        <h2>5 · Player groups</h2>
+        <div class="row3">
+          <div><label class="fld" for="groupType">Rule</label>
+            <select id="groupType"><option value="max">At most N</option><option value="min">At least N</option><option value="pair">If A then B</option></select>
+          </div>
+          <div><label class="fld" for="groupN">N</label><input type="number" id="groupN" value="2" min="1" max="8"></div>
+          <div><label class="fld" for="groupPlayers">Players (comma names)</label><input type="text" id="groupPlayers" placeholder="Player A, Player B"></div>
+        </div>
+        <button class="btn ghost mini" id="addGroup" type="button" style="margin-top:8px">Add group rule</button>
+        <div id="groupList" style="margin-top:8px"></div>
       </div>
 
       <button class="btn primary" id="runBtn" type="button" disabled>▶ Simulate contest</button>
@@ -205,781 +118,41 @@
       <div class="status" id="status"></div>
     </div>
 
-    <!-- ============ RIGHT: RESULTS ============ -->
     <div>
-      <div class="card" style="min-height:400px">
+      <div class="card">
+        <h2>Player pool</h2>
+        <div class="pool-tools">
+          <input type="search" id="poolSearch" placeholder="Search player or team">
+          <select id="poolTeam"><option value="">All teams</option></select>
+          <select id="poolPos"><option value="">All pos</option></select>
+        </div>
+        <div id="poolTable"><div class="empty">Load a sample slate or upload a LineStar / DraftKings CSV.</div></div>
+      </div>
+
+      <div class="card" style="margin-top:14px;min-height:280px">
         <div class="summary" id="summary"></div>
         <div class="toolbar" id="toolbar" style="display:none">
-          <button class="btn gold mini" id="dlUpload" type="button">⬇ DraftKings upload CSV</button>
+          <button class="btn gold mini" id="dlUpload" type="button">⬇ DK upload · Name (ID)</button>
+          <button class="btn sky mini" id="dlIds" type="button">⬇ DK upload · IDs only</button>
           <button class="btn ghost mini" id="dlExposure" type="button">⬇ Exposure report</button>
-          <span class="sp"></span>
-          <span class="hint" id="sortHint">Sorted by simulated ROI. Click a header to re-sort.</span>
         </div>
-        <div id="resultArea">
-          <div class="empty">Your ROI-ranked lineups will appear here.<br>Parse a slate → pick your contest → Simulate.</div>
-        </div>
+        <div id="resultArea"><div class="empty">ROI-ranked lineups appear here after a simulation.</div></div>
+        <div id="exposureArea"></div>
         <div class="banner" id="playbookBanner" style="display:none"></div>
       </div>
     </div>
   </div>
 
   <footer>
-    <p><b>How the ROI number works.</b> Each player's fantasy score is drawn from a distribution built from their projection, ceiling, and floor. Teammates are positively correlated (stacks boom and bust together); pitchers are negatively correlated with the opposing lineup. Across thousands of simulated slates, every candidate lineup is placed against an ownership-weighted field of opponents and paid out on the selected contest's payout curve. <b>Simulated ROI = average profit per entry ÷ entry fee.</b> Payout curves are realistic models, not a specific contest's exact prize table — treat ROI as a ranking signal, not a guarantee.</p>
+    <p><b>How Sim ROI works.</b> Each player’s score is drawn from a lognormal built from projection, floor, and ceiling. Game pace, same-team stacks, and pitcher/DST/goalie opposition are correlated. Candidate lineups are scored against an ownership-weighted field and paid on the selected contest curve. Treat ROI as a ranking signal.</p>
     <p>CourtEdge Labs · For entertainment. Not financial advice. Play responsibly — if gambling is a problem, call 1-800-GAMBLER.</p>
   </footer>
 </div>
-
-<script>
-(function(){
-"use strict";
-
-// ---------------------------------------------------------------------------
-// Sport / contest configuration.  Rosters are data-driven and editable.
-// Each slot has a test(tokens) that returns true if a player's position
-// tokens make them eligible for that slot.
-// ---------------------------------------------------------------------------
-var ROSTERS = {
-  MLB:  ['P','P','C','1B','2B','3B','SS','OF','OF','OF'],
-  NBA:  ['PG','SG','SF','PF','C','G','F','UTIL'],
-  WNBA: ['G','G','F','F','UTIL','UTIL'],
-  NFL:  ['QB','RB','RB','WR','WR','WR','TE','FLEX','DST'],
-  NHL:  ['C','C','W','W','W','D','D','G','UTIL'],
-  PGA:  ['G','G','G','G','G','G'],
-  MMA:  ['F','F','F','F','F','F']
-};
-// Which sports treat position "P/G/DST/goalie" as NOT counting toward the
-// per-team hitter/skater cap, plus per-team caps + min distinct games.
-var SPORT_RULES = {
-  MLB:  {maxTeam:5, noCapPos:['P','SP','RP'], minGames:2, hitterCorrPos:null},
-  NBA:  {maxTeam:8, noCapPos:[], minGames:2},
-  WNBA: {maxTeam:6, noCapPos:[], minGames:1},
-  NFL:  {maxTeam:8, noCapPos:['DST','DEF'], minGames:2},
-  NHL:  {maxTeam:5, noCapPos:['G'], minGames:2},
-  PGA:  {maxTeam:99, noCapPos:[], minGames:1},
-  MMA:  {maxTeam:99, noCapPos:[], minGames:1}
-};
-
-function slotTest(sport, slot){
-  var has = function(tok, set){ for(var i=0;i<tok.length;i++){ if(set.indexOf(tok[i])>=0) return true;} return false; };
-  switch(slot){
-    case 'UTIL': case 'FLEX_ANY': return function(){return true;};
-    case 'P':   return function(t){return has(t,['P','SP','RP']);};
-    case 'OF':  return function(t){return has(t,['OF','LF','CF','RF']);};
-    case 'G':   // NBA guard OR golf/wnba generic guard
-      if(sport==='NBA'||sport==='WNBA') return function(t){return has(t,['PG','SG','G']);};
-      return function(){return true;}; // PGA golfer
-    case 'F':   // NBA/WNBA forward OR MMA fighter
-      if(sport==='NBA'||sport==='WNBA') return function(t){return has(t,['SF','PF','F','C']);};
-      return function(){return true;}; // MMA fighter
-    case 'FLEX':return function(t){return has(t,['RB','WR','TE']);};
-    case 'W':   return function(t){return has(t,['W','LW','RW']);};
-    case 'DST': return function(t){return has(t,['DST','DEF','D/ST']);};
-    default:    return function(t){return t.indexOf(slot)>=0;}; // exact
-  }
-}
-
-// Payout curves: return prize multiple of entry fee given finish fraction
-// (0 = 1st place, 1 = last).  cashLine used for cash% metric.
-var PAYOUTS = {
-  gpp: {cashLine:0.20, fn:function(f){
-    if(f<=0.0001)return 1000; if(f<=0.0005)return 300; if(f<=0.001)return 120;
-    if(f<=0.005)return 40; if(f<=0.01)return 18; if(f<=0.02)return 9;
-    if(f<=0.04)return 5; if(f<=0.08)return 3; if(f<=0.14)return 2;
-    if(f<=0.20)return 1.5; return 0; }},
-  single: {cashLine:0.18, fn:function(f){
-    if(f<=0.0005)return 200; if(f<=0.002)return 60; if(f<=0.01)return 15;
-    if(f<=0.03)return 6; if(f<=0.07)return 3; if(f<=0.12)return 2;
-    if(f<=0.18)return 1.5; return 0; }},
-  double: {cashLine:0.44, fn:function(f){ return f<=0.44?1.8:0; }},
-  '5050': {cashLine:0.50, fn:function(f){ return f<=0.50?1.8:0; }}
-};
-
-// ---------------------------------------------------------------------------
-// State
-// ---------------------------------------------------------------------------
-var POOL = [];      // parsed players
-var GAMES = [];     // [{key,label,total,teams:[a,b],idxs:[]}]
-var RESULTS = null; // last sim result
-var $ = function(id){return document.getElementById(id);};
-
-// ---------------------------------------------------------------------------
-// CSV parsing (handles quoted fields + BOM + flexible headers)
-// ---------------------------------------------------------------------------
-function splitCSVLine(line){
-  var out=[], cur='', q=false;
-  for(var i=0;i<line.length;i++){
-    var c=line[i];
-    if(q){ if(c==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
-    else { if(c==='"')q=true; else if(c===','){out.push(cur);cur='';} else cur+=c; }
-  }
-  out.push(cur); return out;
-}
-function normKey(s){return String(s||'').replace(/^﻿/,'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');}
-var COLMAP = {
-  name:['name','player','playername'],
-  pos:['position','pos','rosterposition'],
-  team:['team','teamabbrev','tm'],
-  salary:['salary','sal'],
-  proj:['projected','projection','proj','fpts','fppg','points'],
-  ceil:['ceiling','ceil','max'],
-  floor:['floor','flr','min'],
-  own:['projown','ownership','own','pown','proj'],// note: 'proj' handled first
-  id:['dfsid','dkid','id','playerid'],
-  opp:['versusstr','opponent','opp','vs'],
-  imp:['vegasimplied','impliedtotal','implied','itt'],
-  total:['vegastotals','total','ou','overunder'],
-  bat:['batorder','order','battingorder']
-};
-function buildHeaderIndex(headers){
-  var norm = headers.map(normKey);
-  var idx = {};
-  Object.keys(COLMAP).forEach(function(field){
-    for(var i=0;i<COLMAP[field].length;i++){
-      var want=COLMAP[field][i];
-      var at=norm.indexOf(want);
-      if(at>=0){ idx[field]=at; break; }
-    }
-  });
-  // 'own' must not collide with 'proj' (both could match 'proj*'); prefer projown
-  if(idx.own===idx.proj) delete idx.own;
-  return idx;
-}
-function teamsFromOpp(oppStr, ownTeam, allTeams){
-  // extract opposing team abbrev from strings like "@MIN","vs SD","Bailey Ober: MIN"
-  if(!oppStr) return null;
-  var s=oppStr;
-  if(s.indexOf(':')>=0) s=s.substring(s.lastIndexOf(':')+1);
-  s=s.replace(/^@/,'').replace(/^vs\.?/i,'').replace(/^at\s/i,'').trim();
-  var toks=s.split(/[^A-Za-z]+/).filter(Boolean);
-  for(var i=0;i<toks.length;i++){
-    var t=toks[i].toUpperCase();
-    if(t!==ownTeam && allTeams.indexOf(t)>=0) return t;
-  }
-  // last resort: first uppercase-ish token
-  for(var j=0;j<toks.length;j++){ if(toks[j].length>=2 && toks[j].length<=4) return toks[j].toUpperCase(); }
-  return null;
-}
-function parseCSV(text){
-  var lines = text.replace(/\r/g,'').split('\n').filter(function(l){return l.trim().length;});
-  if(!lines.length) throw new Error('Empty CSV.');
-  var headers = splitCSVLine(lines[0]);
-  var idx = buildHeaderIndex(headers);
-  if(idx.name===undefined || idx.salary===undefined) throw new Error('Could not find Name and Salary columns. Check the header row.');
-  var rows = lines.slice(1).map(splitCSVLine);
-  var allTeams = {};
-  rows.forEach(function(r){ var t=(r[idx.team]||'').trim().toUpperCase(); if(t)allTeams[t]=1; });
-  var teamList = Object.keys(allTeams);
-  var num = function(v){ var n=parseFloat(v); return isFinite(n)?n:0; };
-  var players = [];
-  rows.forEach(function(r){
-    var name=(r[idx.name]||'').trim(); if(!name) return;
-    var salary=num(r[idx.salary]); if(salary<=0) return;
-    var proj = idx.proj!==undefined ? num(r[idx.proj]) : 0;
-    var ceil = idx.ceil!==undefined ? num(r[idx.ceil]) : 0;
-    var floor= idx.floor!==undefined ? num(r[idx.floor]) : 0;
-    var posRaw=(idx.pos!==undefined?r[idx.pos]:'')||'';
-    var tokens=posRaw.toUpperCase().split(/[\/,;]+/).map(function(s){return s.trim();}).filter(Boolean);
-    if(!tokens.length) tokens=['UTIL'];
-    var team=(r[idx.team]||'').trim().toUpperCase();
-    var opp = idx.opp!==undefined ? teamsFromOpp(r[idx.opp],team,teamList) : null;
-    players.push({
-      name:name, team:team, opp:opp||'', pos:tokens,
-      salary:salary, proj:proj,
-      ceil:ceil>0?ceil:0, floor:floor>=0?floor:0,
-      own: idx.own!==undefined ? Math.max(0,num(r[idx.own]))/100 : 0,
-      id: idx.id!==undefined ? (r[idx.id]||'').trim() : '',
-      imp: idx.imp!==undefined ? num(r[idx.imp]) : 0,
-      bat: idx.bat!==undefined ? num(r[idx.bat]) : 0
-    });
-  });
-  return players;
-}
-
-// Group players into games by unordered team pair
-function buildGames(players){
-  var map={};
-  players.forEach(function(p,i){
-    if(!p.team) return;
-    var key = p.opp ? [p.team,p.opp].sort().join('@') : p.team;
-    if(!map[key]) map[key]={key:key, teams:{}, total:0, idxs:[]};
-    map[key].teams[p.team]=1; if(p.opp)map[key].teams[p.opp]=1;
-    map[key].idxs.push(i);
-    if(p.imp) map[key].total=Math.max(map[key].total, 0); // total tracked separately below
-  });
-  // attach vegas total (from any player's implied? we stored implied per team; total = sum of both teams' implied if available)
-  var games=Object.keys(map).map(function(k){
-    var g=map[k]; var teams=Object.keys(g.teams);
-    // approximate game total = sum of the two teams' implied totals
-    var impByTeam={};
-    g.idxs.forEach(function(i){var p=players[i]; if(p.imp) impByTeam[p.team]=p.imp;});
-    var tot=0; teams.forEach(function(t){tot+=impByTeam[t]||0;});
-    return {key:k, teams:teams, label:teams.join(' vs '), total:tot, idxs:g.idxs};
-  });
-  return games;
-}
-
-// ---------------------------------------------------------------------------
-// Rendering: pool chips + game list
-// ---------------------------------------------------------------------------
-function renderPool(){
-  var chips=$('poolChips');
-  if(!POOL.length){chips.innerHTML='';return;}
-  var withProj=POOL.filter(function(p){return p.proj>0;}).length;
-  var withId=POOL.filter(function(p){return p.id;}).length;
-  chips.innerHTML =
-    '<span class="chip"><b>'+POOL.length+'</b> players</span>'+
-    '<span class="chip"><b>'+withProj+'</b> projected</span>'+
-    '<span class="chip"><b>'+GAMES.length+'</b> games</span>'+
-    '<span class="chip">DK IDs: <b>'+(withId===POOL.length?'all':withId+'/'+POOL.length)+'</b></span>';
-}
-function renderGames(){
-  var el=$('gameList');
-  if(!GAMES.length){el.innerHTML='<div class="hint" style="padding:8px">Parse a slate to see games.</div>';return;}
-  el.innerHTML='';
-  GAMES.forEach(function(g,i){
-    var row=document.createElement('label');
-    row.className='game'; row.setAttribute('data-i',i);
-    row.innerHTML='<input type="checkbox" class="fadeGame" data-i="'+i+'"> '+
-      '<span>'+g.label+'</span>'+(g.total?'<span class="tot">O/U '+g.total.toFixed(1)+'</span>':'');
-    el.appendChild(row);
-  });
-  el.querySelectorAll('.fadeGame').forEach(function(cb){
-    cb.addEventListener('change',function(){
-      this.closest('.game').classList.toggle('fade-on',this.checked);
-    });
-  });
-}
-function fadedGameKeys(){
-  var keys=[];
-  document.querySelectorAll('.fadeGame').forEach(function(cb){
-    if(cb.checked) keys.push(GAMES[+cb.getAttribute('data-i')].key);
-  });
-  return keys;
-}
-
-// ---------------------------------------------------------------------------
-// Random helpers
-// ---------------------------------------------------------------------------
-var _spare=null;
-function randn(){
-  if(_spare!==null){var s=_spare;_spare=null;return s;}
-  var u=0,v=0; while(u===0)u=Math.random(); while(v===0)v=Math.random();
-  var m=Math.sqrt(-2*Math.log(u)); _spare=m*Math.sin(2*Math.PI*v); return m*Math.cos(2*Math.PI*v);
-}
-// Draw a fantasy score for player given a standard-normal z, using a lognormal
-// matched to (mean, sd) so it's non-negative and right-skewed.
-function scoreFromZ(mean, sd, z){
-  if(mean<=0) return 0;
-  if(sd<=0) sd=mean*0.4;
-  var cv=sd/mean;
-  var sig=Math.sqrt(Math.log(1+cv*cv));
-  var mu=Math.log(mean)-sig*sig/2;
-  return Math.exp(mu+sig*z);
-}
-
-// ---------------------------------------------------------------------------
-// Lineup builder (randomized greedy).  Returns {idx:[...], cpt:idx|-1, sal}
-// ---------------------------------------------------------------------------
-function makeBuilder(activePool, cfg){
-  var slots=cfg.slots, cap=cfg.cap, sport=cfg.sport, isSD=cfg.showdown;
-  var rules=SPORT_RULES[sport]||{maxTeam:99,noCapPos:[],minGames:1};
-  var minSal=Infinity; for(var i=0;i<activePool.length;i++) if(activePool[i].salary<minSal)minSal=activePool[i].salary;
-  if(!isFinite(minSal))minSal=0;
-  var tests = isSD ? null : slots.map(function(s){return slotTest(sport,s);});
-  var countsCap = function(p){ // does this player count toward per-team cap?
-    for(var k=0;k<p.pos.length;k++) if(rules.noCapPos.indexOf(p.pos[k])>=0) return false; return true;
-  };
-  function weightOf(p, opts, teamCnt){
-    var base;
-    if(opts.mode==='field'){ base = (p.own>0? p.own : (p.proj/ (p.salary/1000+1))) + 0.01; }
-    else { var v = p.proj>0? p.proj : 0.1; base = Math.pow(v, opts.greed); }
-    // stack encouragement
-    if(opts.primaryTeam && p.team===opts.primaryTeam && (teamCnt[p.team]||0) < opts.stackTarget) base*=opts.stackBoost;
-    if(opts.mode!=='field' && (teamCnt[p.team]||0)>0 && countsCap(p)) base*=opts.stackSoft;
-    // ownership leverage for candidates (fade chalk slightly in gpp)
-    base *= (0.6+Math.random()*opts.rand);
-    return base;
-  }
-  function pickWeighted(list, opts, teamCnt){
-    var tot=0,i; for(i=0;i<list.length;i++) tot+=list[i]._w=weightOf(list[i],opts,teamCnt);
-    if(tot<=0) return list[Math.floor(Math.random()*list.length)];
-    var r=Math.random()*tot;
-    for(i=0;i<list.length;i++){ r-=list[i]._w; if(r<=0) return list[i]; }
-    return list[list.length-1];
-  }
-
-  function buildClassic(opts){
-    var used={}, teamCnt={}, teamCapCnt={}, gamesUsed={}, sal=0, picks=[];
-    // place locks first
-    var locks=opts.locks||[];
-    var order=[]; for(var s=0;s<slots.length;s++) order.push(s);
-    // greedily place locks into earliest eligible slot
-    var slotFilled=new Array(slots.length);
-    function place(p, slotI){
-      slotFilled[slotI]={p:p};
-      used[p.name]=1; sal+=p.salary;
-      teamCnt[p.team]=(teamCnt[p.team]||0)+1;
-      if(countsCap(p)) teamCapCnt[p.team]=(teamCapCnt[p.team]||0)+1;
-      if(p.opp){var gk=[p.team,p.opp].sort().join('@'); gamesUsed[gk]=1;} else if(p.team) gamesUsed[p.team]=1;
-    }
-    var li,lp,placed;
-    for(li=0; li<locks.length; li++){
-      lp=locks[li]; placed=false;
-      for(var si=0; si<slots.length; si++){ if(!slotFilled[si] && tests[si](lp.pos)){ place(lp,si); placed=true; break; } }
-      if(!placed) return null; // lock can't fit
-    }
-    // fill remaining
-    for(var slot=0; slot<slots.length; slot++){
-      if(slotFilled[slot]) continue;
-      var remaining=0; for(var q=slot;q<slots.length;q++) if(!slotFilled[q]) remaining++;
-      var budgetForRest=(remaining-1)*minSal;
-      var elig=[];
-      for(var pi=0; pi<activePool.length; pi++){
-        var p=activePool[pi];
-        if(used[p.name]) continue;
-        if(!tests[slot](p.pos)) continue;
-        if(sal + p.salary + budgetForRest > cap) continue;
-        if(countsCap(p) && (teamCapCnt[p.team]||0) >= rules.maxTeam) continue;
-        elig.push(p);
-      }
-      if(!elig.length) return null;
-      var chosen=pickWeighted(elig, opts, teamCnt);
-      place(chosen, slot);
-    }
-    // constraints
-    if(sal < cfg.minSal) return null;
-    if(Object.keys(gamesUsed).length < rules.minGames) return null;
-    var idxs=slotFilled.map(function(f){return f.p;});
-    return {players:idxs, cpt:-1, sal:sal};
-  }
-
-  function buildShowdown(opts){
-    // CPT (1.5x salary, 1.5x pts) + 5 FLEX, must include both teams.
-    var teamsInGame={}; for(var t=0;t<activePool.length;t++) teamsInGame[activePool[t].team]=1;
-    var teamKeys=Object.keys(teamsInGame);
-    var used={}, sal=0, picks=[], teamCnt={};
-    // pick CPT
-    var cptList=activePool.filter(function(p){ return p.salary*1.5 + 5*minSal <= cap; });
-    if(!cptList.length) return null;
-    var cpt=pickWeighted(cptList.slice(), {mode:opts.mode,greed:opts.greed,rand:opts.rand,stackBoost:1,stackSoft:1,stackTarget:0,primaryTeam:null}, {});
-    used[cpt.name]=1; sal+=cpt.salary*1.5; teamCnt[cpt.team]=1; picks.push(cpt);
-    for(var slot=0; slot<5; slot++){
-      var remaining=5-slot; var budgetForRest=(remaining-1)*minSal;
-      var elig=[];
-      for(var pi=0;pi<activePool.length;pi++){ var p=activePool[pi];
-        if(used[p.name])continue;
-        if(sal+p.salary+budgetForRest>cap)continue;
-        elig.push(p);
-      }
-      if(!elig.length) return null;
-      var chosen=pickWeighted(elig, opts, teamCnt);
-      used[chosen.name]=1; sal+=chosen.salary; teamCnt[chosen.team]=(teamCnt[chosen.team]||0)+1; picks.push(chosen);
-    }
-    if(sal<cfg.minSal) return null;
-    if(teamKeys.length>=2){ var reps=Object.keys(teamCnt).length; if(reps<2) return null; }
-    return {players:picks, cpt:0, sal:sal};
-  }
-
-  return { build:function(opts){ return isSD?buildShowdown(opts):buildClassic(opts); }, minSal:minSal };
-}
-
-function lineupSig(l){ return l.players.map(function(p){return p.name;}).sort().join('|')+(l.cpt>=0?('#'+l.players[l.cpt].name):''); }
-
-function pickPrimaryTeam(activePool){
-  // weight by implied total among teams that have enough hitters
-  var byTeam={};
-  activePool.forEach(function(p){ if(!byTeam[p.team])byTeam[p.team]={imp:p.imp||0,n:0}; byTeam[p.team].n++; if(p.imp>byTeam[p.team].imp)byTeam[p.team].imp=p.imp; });
-  var teams=Object.keys(byTeam).filter(function(t){return byTeam[t].n>=3;});
-  if(!teams.length) return null;
-  var tot=0; teams.forEach(function(t){ byTeam[t].w=Math.pow(Math.max(byTeam[t].imp,1),3); tot+=byTeam[t].w; });
-  var r=Math.random()*tot;
-  for(var i=0;i<teams.length;i++){ r-=byTeam[teams[i]].w; if(r<=0)return teams[i]; }
-  return teams[teams.length-1];
-}
-
-// ---------------------------------------------------------------------------
-// Main simulation (chunked on the main thread to keep the UI alive)
-// ---------------------------------------------------------------------------
-function run(cfg, onProgress, onDone){
-  var active=cfg.active;
-  var pIndex={}; active.forEach(function(p,i){p._i=i;});
-  var teamList={}; active.forEach(function(p){teamList[p.team]=1;});
-  var teams=Object.keys(teamList);
-  var teamIdx={}; teams.forEach(function(t,i){teamIdx[t]=i;});
-
-  // ---- 1. generate candidate lineups ----
-  var builder=makeBuilder(active,cfg);
-  var cands=[], seen={}, tries=0, maxTries=cfg.numCands*40;
-  while(cands.length<cfg.numCands && tries<maxTries){
-    tries++;
-    var opts={mode:'cand',greed:1.15,rand:1.4,stackBoost:6,stackSoft:1.6,
-              stackTarget:cfg.stackTarget,primaryTeam:(cfg.stackTarget>0&&!cfg.showdown)?pickPrimaryTeam(active):null,locks:cfg.locks};
-    var l=builder.build(opts); if(!l)continue;
-    var sig=lineupSig(l); if(seen[sig])continue; seen[sig]=1; cands.push(l);
-  }
-  if(!cands.length){ onDone(new Error('Could not build any valid lineup. Loosen locks/excludes or lower min-salary %.')); return; }
-
-  // ---- 2. generate field lineups (ownership-weighted) ----
-  var field=[], ftries=0, fmaxTries=cfg.fieldSize*30;
-  while(field.length<cfg.fieldSize && ftries<fmaxTries){
-    ftries++;
-    var fopts={mode:'field',greed:1.0,rand:0.8,stackBoost:4,stackSoft:1.3,
-               stackTarget:cfg.showdown?0:3,primaryTeam:(!cfg.showdown&&Math.random()<0.7)?pickPrimaryTeam(active):null,locks:[]};
-    var fl=builder.build(fopts); if(!fl)continue; field.push(fl);
-  }
-  if(field.length<20){ onDone(new Error('Could not model a field. Check the pool.')); return; }
-
-  // precompute member index arrays + cpt flags for speed
-  function toArr(l){ return {m:l.players.map(function(p){return p._i;}), cpt:l.cpt}; }
-  var C=cands.map(toArr), F=field.map(toArr);
-  var nC=C.length, nF=F.length, P=active.length;
-
-  // candidate accumulators
-  var accProfit=new Float64Array(nC), accProfitSq=new Float64Array(nC),
-      accScore=new Float64Array(nC), accScoreSq=new Float64Array(nC),
-      winCnt=new Float64Array(nC), cashCnt=new Float64Array(nC), top1Cnt=new Float64Array(nC);
-  var payout=PAYOUTS[cfg.payout], cashLine=payout.cashLine, pf=payout.fn;
-
-  var pScore=new Float64Array(P);
-  var fScore=new Float64Array(nF);
-  var teamZ=new Float64Array(teams.length);
-  var rho=cfg.teamCorr, sr=Math.sqrt(rho), sr1=Math.sqrt(1-rho), rhoP=Math.min(0.4,rho*0.8), srp=Math.sqrt(rhoP), srp1=Math.sqrt(1-rhoP);
-  var sdArr=new Float64Array(P), meanArr=new Float64Array(P), isPitcher=new Uint8Array(P), oppTeamOf=new Int32Array(P);
-  active.forEach(function(p,i){
-    meanArr[i]=p.proj;
-    var sd;
-    if(p.ceil>0 && p.ceil>p.floor){ sd=(p.ceil-p.floor)/2.6; }
-    else { var cv=(p.pos.indexOf('P')>=0||p.pos.indexOf('SP')>=0||p.pos.indexOf('RP')>=0)?0.45:0.55; sd=p.proj*cv; }
-    sdArr[i]=sd>0?sd:p.proj*0.4;
-    isPitcher[i]=(p.pos.indexOf('P')>=0||p.pos.indexOf('SP')>=0||p.pos.indexOf('RP')>=0)?1:0;
-    oppTeamOf[i]=(p.opp&&teamIdx[p.opp]!==undefined)?teamIdx[p.opp]:-1;
-  });
-  var teamOf=new Int32Array(P); active.forEach(function(p,i){teamOf[i]=teamIdx[p.team];});
-
-  var S=cfg.numSims, done=0, CHUNK=Math.max(50,Math.floor(S/40));
-
-  function chunk(){
-    var end=Math.min(done+CHUNK,S);
-    for(var s=done;s<end;s++){
-      var t; for(t=0;t<teams.length;t++) teamZ[t]=randn();
-      // player scores
-      for(var i=0;i<P;i++){
-        var z;
-        if(isPitcher[i] && oppTeamOf[i]>=0){ z=srp*(-teamZ[oppTeamOf[i]])+srp1*randn(); }
-        else { z=sr*teamZ[teamOf[i]]+sr1*randn(); }
-        pScore[i]=scoreFromZ(meanArr[i],sdArr[i],z);
-      }
-      // field scores
-      for(var f=0;f<nF;f++){
-        var fl=F[f], m=fl.m, tot=0;
-        for(var k=0;k<m.length;k++){ var v=pScore[m[k]]; if(fl.cpt===k)v*=1.5; tot+=v; }
-        fScore[f]=tot;
-      }
-      // sort field ascending
-      Array.prototype.sort.call(fScore,function(a,b){return a-b;});
-      // candidate scores + placement
-      for(var c=0;c<nC;c++){
-        var cl=C[c], cm=cl.m, ct=0;
-        for(var kk=0;kk<cm.length;kk++){ var vv=pScore[cm[kk]]; if(cl.cpt===kk)vv*=1.5; ct+=vv; }
-        // rank: number of field lineups strictly greater than ct
-        // binary search for first index > ct
-        var lo=0,hi=nF;
-        while(lo<hi){ var mid=(lo+hi)>>1; if(fScore[mid]<=ct) lo=mid+1; else hi=mid; }
-        var greater=nF-lo;
-        var frac=(greater+0.5)/(nF+1);
-        var mult=pf(frac);
-        var profit=mult-1; // in entry-fee units
-        accProfit[c]+=profit; accProfitSq[c]+=profit*profit;
-        accScore[c]+=ct; accScoreSq[c]+=ct*ct;
-        if(greater===0) winCnt[c]++;
-        if(frac<=0.01) top1Cnt[c]++;
-        if(frac<=cashLine) cashCnt[c]++;
-      }
-    }
-    done=end;
-    onProgress(done/S);
-    if(done<S){ setTimeout(chunk,0); }
-    else finish();
-  }
-
-  function finish(){
-    var out=cands.map(function(l,c){
-      var roi=accProfit[c]/S;                 // avg profit per entry (entry-fee units)
-      var meanS=accScore[c]/S;
-      var varS=Math.max(0,accScoreSq[c]/S-meanS*meanS);
-      var proj=l.players.reduce(function(a,p,ix){return a+(l.cpt===ix?p.proj*1.5:p.proj);},0);
-      return {
-        players:l.players, cpt:l.cpt, sal:l.sal, proj:proj,
-        simPts:meanS, ceil:meanS+1.6*Math.sqrt(varS),
-        roi:roi*100, cash:cashCnt[c]/S*100, win:winCnt[c]/S*100, top1:top1Cnt[c]/S*100
-      };
-    });
-    out.sort(function(a,b){return b.roi-a.roi;});
-    onDone(null,{lineups:out, nCand:nC, nField:nF, sims:S});
-  }
-  onProgress(0); setTimeout(chunk,0);
-}
-
-// ---------------------------------------------------------------------------
-// Exposure-capped selection of final N lineups
-// ---------------------------------------------------------------------------
-function selectFinal(lineups, n, maxExpPct){
-  var cap=Math.ceil(n*maxExpPct/100);
-  var exp={}, chosen=[];
-  for(var i=0;i<lineups.length && chosen.length<n;i++){
-    var l=lineups[i], ok=true;
-    for(var k=0;k<l.players.length;k++){ if((exp[l.players[k].name]||0)>=cap){ok=false;break;} }
-    if(!ok) continue;
-    for(var j=0;j<l.players.length;j++) exp[l.players[j].name]=(exp[l.players[j].name]||0)+1;
-    chosen.push(l);
-  }
-  // if exposure cap too tight to reach n, top up with best remaining
-  if(chosen.length<n){
-    var have={}; chosen.forEach(function(l){have[l._sig=lineupSig(l)]=1;});
-    for(var m=0;m<lineups.length && chosen.length<n;m++){ var s=lineupSig(lineups[m]); if(!have[s]){have[s]=1;chosen.push(lineups[m]);} }
-  }
-  return chosen;
-}
-
-// ---------------------------------------------------------------------------
-// Results rendering
-// ---------------------------------------------------------------------------
-var CURRENT_FINAL=[];
-function renderResults(res, cfg){
-  var final=selectFinal(res.lineups, cfg.numLineups, cfg.maxExp);
-  CURRENT_FINAL=final;
-  var slots=cfg.slots;
-  var summary=$('summary');
-  var avgRoi=final.reduce(function(a,l){return a+l.roi;},0)/final.length;
-  summary.innerHTML=
-    stat('Lineups',final.length)+
-    stat('Best ROI',(res.lineups[0].roi>=0?'+':'')+res.lineups[0].roi.toFixed(1)+'%')+
-    stat('Avg ROI',(avgRoi>=0?'+':'')+avgRoi.toFixed(1)+'%')+
-    stat('Sims',res.sims.toLocaleString())+
-    stat('Field',res.nField.toLocaleString())+
-    stat('Candidates',res.nCand.toLocaleString());
-  $('toolbar').style.display='flex';
-
-  var html='<div class="tbl-scroll"><table><thead><tr>'+
-    '<th>#</th><th>Lineup</th><th class="num">Salary</th><th class="num">Proj</th>'+
-    '<th class="num">Sim Pts</th><th class="num">Ceiling</th>'+
-    '<th class="num">ROI</th><th class="num">Cash %</th><th class="num">Top 1%</th><th class="num">Win %</th>'+
-    '</tr></thead><tbody>';
-  final.forEach(function(l,i){
-    var names=l.players.map(function(p,ix){
-      var tag=cfg.showdown?(ix===l.cpt?'CPT':'FLEX'):slots[ix];
-      var star=(l.cpt===ix)?'★':'';
-      return '<span class="pos-tag">'+tag+'</span>'+star+p.name;
-    }).join(' &nbsp;');
-    var roiClass=l.roi>=0?'roi-pos':'roi-neg';
-    html+='<tr>'+
-      '<td class="num">'+(i+1)+'</td>'+
-      '<td style="white-space:normal;min-width:340px">'+names+'</td>'+
-      '<td class="num">$'+l.sal.toLocaleString()+'</td>'+
-      '<td class="num">'+l.proj.toFixed(1)+'</td>'+
-      '<td class="num">'+l.simPts.toFixed(1)+'</td>'+
-      '<td class="num">'+l.ceil.toFixed(1)+'</td>'+
-      '<td class="num '+roiClass+'">'+(l.roi>=0?'+':'')+l.roi.toFixed(1)+'%</td>'+
-      '<td class="num">'+l.cash.toFixed(1)+'</td>'+
-      '<td class="num">'+l.top1.toFixed(2)+'</td>'+
-      '<td class="num">'+l.win.toFixed(2)+'</td>'+
-    '</tr>';
-  });
-  html+='</tbody></table></div>';
-  $('resultArea').innerHTML=html;
-}
-function stat(k,v){return '<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>';}
-
-// ---------------------------------------------------------------------------
-// Exports
-// ---------------------------------------------------------------------------
-function dkCell(p){ return p.id ? (p.name+' ('+p.id+')') : p.name; }
-function download(filename, text){
-  var blob=new Blob([text],{type:'text/csv'});
-  var url=URL.createObjectURL(blob);
-  var a=document.createElement('a'); a.href=url; a.download=filename;
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(function(){URL.revokeObjectURL(url);},500);
-}
-function exportUpload(cfg){
-  if(!CURRENT_FINAL.length) return;
-  var header = cfg.showdown ? ['CPT','UTIL','UTIL','UTIL','UTIL','UTIL'] : cfg.slots.slice();
-  var lines=[header.join(',')];
-  CURRENT_FINAL.forEach(function(l){
-    var cells;
-    if(cfg.showdown){
-      var cpt=l.players[l.cpt];
-      var flex=l.players.filter(function(_,i){return i!==l.cpt;});
-      cells=[dkCell(cpt)].concat(flex.map(dkCell));
-    } else {
-      cells=l.players.map(dkCell);
-    }
-    lines.push(cells.map(function(c){return '"'+c.replace(/"/g,'""')+'"';}).join(','));
-  });
-  var noId=CURRENT_FINAL.some(function(l){return l.players.some(function(p){return !p.id;});});
-  download('courtedge_'+cfg.sport.toLowerCase()+'_'+cfg.contest+'_upload.csv', lines.join('\n'));
-  setStatus(noId?'⚠ Some players had no DK ID — those cells use the name only; add IDs or fill them in DraftKings before submitting.':'Upload CSV downloaded — import it in the DraftKings lineup upload tool.');
-}
-function exportExposure(){
-  if(!CURRENT_FINAL.length) return;
-  var exp={};
-  CURRENT_FINAL.forEach(function(l){ l.players.forEach(function(p){ if(!exp[p.name])exp[p.name]={n:0,team:p.team,sal:p.salary}; exp[p.name].n++; }); });
-  var rows=Object.keys(exp).map(function(k){return {name:k,team:exp[k].team,sal:exp[k].sal,n:exp[k].n};});
-  rows.sort(function(a,b){return b.n-a.n;});
-  var lines=['Player,Team,Salary,Lineups,Exposure%'];
-  var N=CURRENT_FINAL.length;
-  rows.forEach(function(r){ lines.push([r.name,r.team,r.sal,r.n,(r.n/N*100).toFixed(1)].join(',')); });
-  download('courtedge_exposure.csv', lines.join('\n'));
-}
-
-// ---------------------------------------------------------------------------
-// Wire up config from the UI
-// ---------------------------------------------------------------------------
-function readConfig(){
-  var sport=$('sport').value, contest=$('contest').value, showdown=(contest==='showdown');
-  var cap=parseInt($('salCap').value)||50000;
-  var slots = showdown ? ['CPT','FLEX','FLEX','FLEX','FLEX','FLEX'] : (ROSTERS[sport]||['UTIL']);
-  var faded=fadedGameKeys();
-  var lockNames=($('lockNames').value||'').split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
-  var exclNames=($('exclNames').value||'').split(',').map(function(s){return s.trim().toLowerCase();}).filter(Boolean);
-  var onlyProj=$('onlyProjected').checked;
-
-  var active=POOL.filter(function(p){
-    if(onlyProj && !(p.proj>0)) return false;
-    var gk=p.opp?[p.team,p.opp].sort().join('@'):p.team;
-    if(faded.indexOf(gk)>=0) return false;
-    if(exclNames.indexOf(p.name.toLowerCase())>=0) return false;
-    return true;
-  });
-  var locks=POOL.filter(function(p){return lockNames.indexOf(p.name.toLowerCase())>=0;});
-  return {
-    sport:sport, contest:contest, showdown:showdown, slots:slots, cap:cap,
-    minSal: Math.round(cap*(parseInt($('minSalPct').value)||96)/100),
-    numLineups:Math.max(1,parseInt($('numLineups').value)||20),
-    maxExp:Math.max(5,parseInt($('maxExp').value)||60),
-    numSims:Math.max(200,parseInt($('numSims').value)||1500),
-    numCands:Math.max(50,parseInt($('numCands').value)||300),
-    fieldSize:Math.max(200,parseInt($('fieldSize').value)||1500),
-    teamCorr:Math.min(0.9,Math.max(0,parseFloat($('teamCorr').value)||0.32)),
-    stackTarget:Math.max(0,parseInt($('stackTarget').value)||0),
-    payout:$('payout').value,
-    active:active, locks:locks, faded:faded
-  };
-}
-
-function setStatus(s){$('status').textContent=s;}
-function setProgress(p){ var el=$('progress'); el.classList.add('on'); el.firstElementChild.style.width=(p*100).toFixed(0)+'%'; }
-
-// ---------------------------------------------------------------------------
-// Events
-// ---------------------------------------------------------------------------
-function doParse(text){
-  try{
-    POOL=parseCSV(text);
-    if(!POOL.length) throw new Error('No valid players found.');
-    GAMES=buildGames(POOL);
-    // auto-detect sport from positions
-    autoSport();
-    renderPool(); renderGames();
-    $('runBtn').disabled=false;
-    setStatus('Parsed '+POOL.length+' players across '+GAMES.length+' games. Set your contest and simulate.');
-  }catch(e){ setStatus('Parse error: '+e.message); $('runBtn').disabled=true; }
-}
-function autoSport(){
-  var pos={}; POOL.forEach(function(p){p.pos.forEach(function(t){pos[t]=1;});});
-  var guess=null;
-  if(pos['SP']||pos['RP']||pos['SS']||pos['OF']&&pos['1B']) guess='MLB';
-  else if(pos['QB']||pos['DST']) guess='NFL';
-  else if(pos['PG']||pos['SG']||pos['SF']) guess='NBA';
-  else if(pos['LW']||pos['RW']||pos['G']&&pos['D']) guess='NHL';
-  if(guess) $('sport').value=guess;
-  // showdown if single game
-  if(GAMES.length===1) $('contest').value='showdown';
-}
-
-$('parseBtn').addEventListener('click',function(){ doParse($('csvInput').value); });
-$('fileInput').addEventListener('change',function(e){
-  var f=e.target.files[0]; if(!f)return;
-  var r=new FileReader(); r.onload=function(){ $('csvInput').value=r.result; doParse(r.result); }; r.readAsText(f);
-});
-$('fadeFirst3').addEventListener('click',function(){
-  var cbs=document.querySelectorAll('.fadeGame');
-  cbs.forEach(function(cb,i){ cb.checked=(i<3); cb.dispatchEvent(new Event('change')); });
-  setStatus('Faded the first 3 games listed. Verify these are your 3 earliest start times before uploading.');
-});
-
-$('runBtn').addEventListener('click',function(){
-  var cfg=readConfig();
-  if(cfg.active.length < cfg.slots.length){ setStatus('Only '+cfg.active.length+' players left after filters — need at least '+cfg.slots.length+'. Loosen your fades/excludes.'); return; }
-  $('runBtn').disabled=true; setStatus('Building candidate lineups & modeling the field…'); setProgress(0);
-  var t0=performance.now();
-  run(cfg, function(p){ setProgress(p); if(p>0)setStatus('Simulating… '+(p*100).toFixed(0)+'%'); },
-    function(err,res){
-      $('runBtn').disabled=false;
-      if(err){ setStatus('Error: '+err.message); return; }
-      RESULTS=res;
-      renderResults(res,cfg);
-      var secs=((performance.now()-t0)/1000).toFixed(1);
-      setStatus('Done in '+secs+'s · '+res.nCand+' candidates × '+res.sims.toLocaleString()+' sims vs a '+res.nField.toLocaleString()+'-lineup field.');
-      $('progress').classList.remove('on');
-      // playbook banner
-      if(cfg.faded.length){
-        $('playbookBanner').style.display='block';
-        var fadedLabels=GAMES.filter(function(g){return cfg.faded.indexOf(g.key)>=0;}).map(function(g){return g.label;});
-        $('playbookBanner').innerHTML='<b>PLAYBOOK ACTIVE.</b> Faded '+cfg.faded.length+' game(s): '+fadedLabels.join(' · ')+'. Lineups above are built from the remaining pool only — download the DraftKings upload CSV and you\'re ready to submit.';
-      } else { $('playbookBanner').style.display='none'; }
-      // stash cfg for exports
-      window.__cfg=cfg;
-    });
-});
-$('dlUpload').addEventListener('click',function(){ if(window.__cfg)exportUpload(window.__cfg); });
-$('dlExposure').addEventListener('click',exportExposure);
-
-// keep slots/cap in sync with sport & contest choice
-function syncContest(){
-  var showdown=$('contest').value==='showdown';
-  // nothing else needed; readConfig derives slots
-}
-$('sport').addEventListener('change',syncContest);
-$('contest').addEventListener('change',syncContest);
-
-// ---------------------------------------------------------------------------
-// Tiny embedded example (so the tool is usable before pasting real data)
-// ---------------------------------------------------------------------------
-$('loadExample').addEventListener('click',function(){
-  var ex=[
-    'Name,Position,Team,Salary,Projected,Ceiling,Floor,ProjOwn,DFS_ID,VersusStr,VegasImplied',
-    'Ace Alpha,SP,AAA,10000,18.5,28,9,18,1001,@BBB,3.5',
-    'Blake Beta,SP,BBB,9500,17.0,26,8,15,1002,vs AAA,3.9',
-    'Cy Charlie,SP,CCC,9000,16.0,25,7,12,1003,@DDD,4.0',
-    'Dex Delta,SP,DDD,8000,14.0,22,6,9,1004,vs CCC,4.2',
-    'Slugger One,OF,AAA,5600,10.2,18,1,16,2001,@BBB,5.6',
-    'Slugger Two,1B,AAA,5300,9.8,17,1,14,2002,@BBB,5.6',
-    'Slugger Three,SS,AAA,5000,9.1,16,0,11,2003,@BBB,5.6',
-    'Slugger Four,3B,AAA,4700,8.6,15,0,9,2004,@BBB,5.6',
-    'Slugger Five,2B,AAA,4300,8.0,14,0,7,2005,@BBB,5.6',
-    'Slugger Six,C,AAA,4000,7.4,13,0,6,2006,@BBB,5.6',
-    'Basher One,OF,BBB,5500,10.0,17,1,15,3001,vs AAA,5.1',
-    'Basher Two,1B,BBB,5200,9.5,16,1,13,3002,vs AAA,5.1',
-    'Basher Three,SS,BBB,4900,9.0,15,0,10,3003,vs AAA,5.1',
-    'Basher Four,3B,BBB,4600,8.4,14,0,8,3004,vs AAA,5.1',
-    'Basher Five,2B,BBB,4200,7.8,13,0,6,3005,vs AAA,5.1',
-    'Basher Six,OF,BBB,3900,7.2,12,0,5,3006,vs AAA,5.1',
-    'Masher One,OF,CCC,5100,9.4,16,1,12,4001,@DDD,4.0',
-    'Masher Two,1B,CCC,4800,8.9,15,0,10,4002,@DDD,4.0',
-    'Masher Three,SS,CCC,4500,8.3,14,0,8,4003,@DDD,4.0',
-    'Masher Four,3B,CCC,4200,7.7,13,0,6,4004,@DDD,4.0',
-    'Masher Five,OF,CCC,3800,7.1,12,0,5,4005,@DDD,4.0',
-    'Crusher One,OF,DDD,5000,9.2,16,1,11,5001,vs CCC,4.2',
-    'Crusher Two,1B,DDD,4700,8.7,15,0,9,5002,vs CCC,4.2',
-    'Crusher Three,SS,DDD,4400,8.1,14,0,7,5003,vs CCC,4.2',
-    'Crusher Four,2B,DDD,4100,7.5,13,0,5,5004,vs CCC,4.2',
-    'Crusher Five,C,DDD,3700,6.9,12,0,4,5005,vs CCC,4.2'
-  ].join('\n');
-  $('csvInput').value=ex; doParse(ex);
-});
-
-})();
-</script>
+<script src="../js/core.js"></script>
+<script src="../js/rosters.js"></script>
+<script src="../js/samples.js"></script>
+<script src="../js/dfs-engine.js"></script>
+<script src="../js/nav.js"></script>
+<script src="../js/dfs-ui.js"></script>
 </body>
 </html>

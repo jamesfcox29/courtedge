@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CourtEdge Labs · DFS Simulator & College Totals</title>
+<meta name="description" content="CourtEdge contest simulator and college totals predictor. Static, client-side tools for DraftKings, LineStar, and KenPom workflows.">
+<link rel="stylesheet" href="css/courtedge.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topnav" id="topnav"></header>
+  <h1><span class="spark">◆</span> CourtEdge Labs</h1>
+  <p class="deck">Two client-side tools for courtedge.net: a correlated Monte Carlo DFS contest simulator with DraftKings upload files, and a possession-based College Totals predictor that ingests KenPom tables. No server, no build step — deploy the folder to Cloudflare Pages.</p>
+
+  <div class="hero-cards">
+    <a class="hero-card" href="labs/dfs-simulator.html">
+      <div class="kicker">Labs · DFS</div>
+      <h2>Contest Simulator</h2>
+      <p>Load a LineStar or DraftKings CSV, pick a cash or GPP preset, set locks, exposures, and stacks, then rank lineups by simulated ROI. One-click sample slates for NBA, CBB, CFB, NFL, MLB, NHL, PGA, and MMA.</p>
+    </a>
+    <a class="hero-card" href="labs/college-totals.html">
+      <div class="kicker">Labs · Betting</div>
+      <h2>College Totals Predictor</h2>
+      <p>Paste a KenPom ratings or Four Factors table, pick any two teams, and run 1,000–5,000 possession sims against the market total. Batch-rank a whole CBB or CFB night by over/under edge.</p>
+    </a>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h2>Deploy</h2>
+    <p class="hint" style="margin-top:0">Copy this repository into the Cloudflare Pages project for courtedge.net. The DFS lab stays at <code class="k">/labs/dfs-simulator</code> and College Totals lives at <code class="k">/labs/college-totals</code>.</p>
+  </div>
+
+  <footer>
+    CourtEdge Labs · For entertainment. Not financial advice. Play responsibly — if gambling is a problem, call 1-800-GAMBLER.
+  </footer>
+</div>
+<script src="js/nav.js"></script>
+<script>document.addEventListener('DOMContentLoaded', function(){ CENav.mount('hub'); });</script>
+</body>
+</html>

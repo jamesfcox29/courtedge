@@ -1,57 +1,51 @@
-# CourtEdge — Contest Simulator
+# CourtEdge Labs
 
-A self-contained, client-side **DFS contest simulator** for courtedge.net. Paste a
-slate, run a Monte Carlo simulation of the actual contest, and get lineups ranked by
-**simulated ROI**, with a one-click DraftKings upload file.
+Self-contained, client-side tools for [courtedge.net](https://courtedge.net). No backend and no build step — upload the folder to Cloudflare Pages.
 
-- **File:** [`labs/dfs-simulator.html`](labs/dfs-simulator.html) — single file, no build step, no server. Runs entirely in the browser.
-- **Serves at:** `/labs/dfs-simulator` once deployed to Cloudflare Pages.
+| Page | Path |
+| --- | --- |
+| Hub | [`index.html`](index.html) |
+| DFS contest simulator | [`labs/dfs-simulator.html`](labs/dfs-simulator.html) |
+| College totals predictor | [`labs/college-totals.html`](labs/college-totals.html) |
+| Browser checks | [`labs/tests.html`](labs/tests.html) |
 
-## What it does
+## DFS Contest Simulator
 
-1. **Parses a slate CSV** — LineStar (`Name,Position,Team,Salary,Projected,Ceiling,Floor,ProjOwn,DFS_ID,VersusStr,VegasImplied,BatOrder`) or a DraftKings salaries export. Column detection is header-name based and case-insensitive, so both formats work. `DFS_ID` is used as the DraftKings player ID for the upload file.
-2. **Simulates the contest** — each player's fantasy score is drawn from a lognormal built from projection + ceiling + floor. Teammates are positively correlated (stacks boom/bust together); pitchers are negatively correlated with the opposing lineup. Thousands of simulated slates place every candidate lineup against an **ownership-weighted field** and pay it out on the selected **payout curve** (GPP top-heavy, single-entry, double-up, 50/50).
-3. **Builds & ranks lineups** — a randomized, stack-aware, cap-legal optimizer generates a diverse candidate pool; results are ranked by mean ROI and de-duplicated with an exposure cap.
-4. **Exports** — DraftKings bulk-upload CSV (`Name (ID)` cells in the correct slot order) plus an exposure report.
+Parses **LineStar** exports (`DFS_ID`, `Name`, `Position`/`POS`, `Team`, `Salary`, `Projected`/`Proj`, `Floor`, `Ceiling`, `ProjOwn`/`pOwn`, `VersusStr`/`Opponent`) and **DraftKings** salary CSVs (`Name + ID`, `Roster Position`, `Game Info`, `TeamAbbrev`). After import, the lab shows which headers mapped and warns about missing optional columns.
 
-Supports **all sports** (MLB, NBA, WNBA, NFL, NHL, PGA, MMA) and both **Classic** and
-**Showdown** (CPT 1.5×). Rosters are data-driven in the `ROSTERS` / `SPORT_RULES`
-objects at the top of the script — easy to edit if a site changes a format.
+- Contest presets: Cash / 50-50 / Double-Up, Single-Entry GPP, 3-Max, 20-Max, 150-Max, Showdown
+- Sport builders: NBA, CBB, CFB, NFL, MLB, NHL, PGA, MMA, WNBA (Classic + Showdown)
+- CBB Classic: `G, G, G, F, F, UTIL, UTIL, UTIL` · $50,000
+- CFB Classic: `QB, RB, RB, WR, WR, WR, FLEX, S-FLEX` · $50,000
+- Sample slates for every sport, drag-and-drop CSV, DK upload as `Name (ID)` or IDs-only
+- Player pool with lock, exclude, min/max exposure, inline projection and ownership edits
+- Stacking, bring-back, fade games, min-unique lineups, and player-group rules
+- Correlated Monte Carlo (500 / 1,000 / 2,000 / 5,000 sims) in a Web Worker
+- Ranked metrics: Sim ROI %, Cash %, Top 10 %, Top 1 %, Win %, Proj Pts, Ceiling, Own %, Leverage
 
-## The "fade the first 3 games" playbook
+## College Totals Predictor
 
-In section **3 · Playbook**, tick the games to fade — every player in those games is
-removed from the pool, and lineups are built from **everything else**. LineStar has no
-start times, so use **"fade first 3 listed"** or hand-pick your three earliest games,
-then Simulate and download the upload CSV. A banner confirms which games were faded.
+Paste a table from [kenpom.com](https://kenpom.com) or upload a KenPom CSV. The importer accepts classic headers (`AdjO`, `AdjD`, `AdjT`, `AdjEM`, `SOS`) and the current site labels (`ORtg`, `DRtg`, `NetRtg`), including rank columns that appear when you copy the HTML table. A second paste of Four Factors can be merged in (`eFG%`, `TO%`, `OR%`, `FTR`, `3PA/FGA` when present).
 
-## Deploying to courtedge.net
+- CBB: SOS-regressed AdjO/AdjD, adjusted tempo, home court, 3PT variance, free-throw rate, late-game fouling, injury adjustments
+- CFB: plays per game, yards/play efficiency, red-zone rate, weather/wind/precipitation, home field
+- Outputs: projected score and total, median, over/under %, fair line, edge, OVER/UNDER/PASS, quarter-Kelly units, distribution chart
+- Batch CSV import for a full night of games
 
-This repo is a source mirror. To publish, copy the file into your local
-`~/courtedge-deploy` tree and deploy with wrangler (same flow as articles):
+## Local checks
 
 ```bash
-# 1. copy the lab into the deploy folder
-mkdir -p ~/courtedge-deploy/labs
-cp labs/dfs-simulator.html ~/courtedge-deploy/labs/dfs-simulator.html
-
-# 2. deploy both Pages projects (courtedge-brq fallback + courtedge.net)
-export CLOUDFLARE_API_TOKEN='<owner-token>'
-cd ~/courtedge-deploy
-for PROJ in courtedge courtedge-live; do
-  echo "=== $PROJ ==="
-  npx wrangler pages deploy . --project-name=$PROJ --branch=main --commit-dirty=true
-done
+node tests/run.js
+python3 -m http.server 8080
+# open http://localhost:8080/labs/dfs-simulator.html
 ```
 
-Live at `https://courtedge.net/labs/dfs-simulator` (and the `courtedge-brq.pages.dev`
-fallback). The tool is fully client-side, so it needs no Pages secrets and no API
-routes — if you want it gated, drop it inside the paywall block from the
-`courtedge-premium-article` template.
+## Deploy
 
-## Notes
+```bash
+npx wrangler pages deploy . --project-name=courtedge-live --branch=main
+```
 
-- Payout curves are realistic **models**, not a specific contest's exact prize table.
-  Treat ROI as a **ranking signal**, not a guaranteed return.
-- Engine defaults (1,500 sims × 300 candidates × 1,500-lineup field) run in a couple of
-  seconds in-browser and are tunable under **Advanced engine settings**.
+The tools are fully client-side. KenPom and LineStar data never leave the browser.
+
+Payout curves and totals models are ranking tools, not guarantees. For entertainment. Not financial advice. If gambling is a problem, call 1-800-GAMBLER.
