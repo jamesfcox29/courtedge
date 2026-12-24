@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CourtEdge Checks</title>
+<link rel="stylesheet" href="../css/courtedge.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topnav" id="topnav"></header>
+  <h1>Automated checks</h1>
+  <p class="deck">Browser-side verification of CSV import, KenPom parsing, college game-flow mechanics, and DFS contest simulation.</p>
+  <div class="card"><pre id="out" style="white-space:pre-wrap;margin:0;color:var(--muted)"></pre></div>
+</div>
+<script src="../js/core.js"></script>
+<script src="../js/rosters.js"></script>
+<script src="../js/samples.js"></script>
+<script src="../js/dfs-engine.js"></script>
+<script src="../js/kenpom.js"></script>
+<script src="../js/college-engine.js"></script>
+<script src="../js/nav.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  CENav.mount('tests');
+  var out = [];
+  var passed = 0, failed = 0;
+  function assert(cond, msg) {
+    if (cond) { passed++; out.push('ok   ' + msg); }
+    else { failed++; out.push('FAIL ' + msg); }
+  }
+  function flush() {
+    out.push('');
+    out.push(passed + ' passed, ' + failed + ' failed');
+    document.getElementById('out').textContent = out.join('\n');
+    document.getElementById('out').style.color = failed ? '#f87171' : '#22c55e';
+  }
+  try {
+    var ls = CEDFS.parseSlate(CESamples.sampleCSV('NBA'));
+    assert(ls.players.length > 20, 'NBA sample parses');
+    var kp = CEKenPom.parseKenPom(CEKenPom.sampleKenPomPaste());
+    assert(kp.count >= 8, 'KenPom sample parses');
+    var away = CECollege.cbbTeamFromKenPom(CEKenPom.findTeam(kp.teams, 'Houston'));
+    var home = CECollege.cbbTeamFromKenPom(CEKenPom.findTeam(kp.teams, 'Illinois'));
+    var cbb = CECollege.simulateCBBGame(away, home, { sims: 500, marketTotal: 160.5, site: 'home', seed: 4 });
+    assert(cbb.projTotal > 110 && cbb.projTotal < 190, 'CBB sim total plausible');
+    assert(cbb.ladder.length === 7 && cbb.factors.length >= 6, 'ladder and factor breakdown present');
+    var closeA = CECollege.cbbTeamFromKenPom(null, { name:'A', adjO:108, adjD:106, adjT:68, sos:2 });
+    var closeB = CECollege.cbbTeamFromKenPom(null, { name:'B', adjO:107, adjD:107, adjT:68, sos:2 });
+    var blowA = CECollege.cbbTeamFromKenPom(null, { name:'C', adjO:122, adjD:94, adjT:68, sos:6 });
+    var blowB = CECollege.cbbTeamFromKenPom(null, { name:'D', adjO:96, adjD:116, adjT:66, sos:-4 });
+    var closeSim = CECollege.simulateCBBGame(closeA, closeB, { sims: 700, seed: 8, site:'neutral' });
+    var blowSim = CECollege.simulateCBBGame(blowA, blowB, { sims: 700, seed: 8, site:'neutral' });
+    assert(closeSim.otRate > blowSim.otRate, 'close games have higher OT rate');
+    var tie = CEDFS.splitTiedPayouts([50,50,10], function(f){ return f<0.5?2:0; }, 3);
+    assert(tie.profit[0] === tie.profit[1], 'duplicate scores split payouts');
+    var cfg = { sport:'NBA', showdown:false, slots:CERosters.rosterFor('NBA', false), cap:50000, minSal:46000, numLineups:8, maxExp:50, minUnique:2, numSims:25, numCands:40, fieldSize:120, contestField:1000, stackTarget:2, bringBack:true, maxPerTeam:4, minGames:2, payout:'gpp', seed:3, active:ls.players, locks:[], groups:[], playerMax:{}, playerMin:{} };
+    CEDFS.runContest(cfg).then(function (res) {
+      assert(!res.error && res.nCand >= 30, 'DFS contest sim ranks a candidate pool');
+      assert(res.portfolio && isFinite(res.portfolio.roi), 'portfolio sim returns ROI');
+      assert(res.selected.length > 0, 'portfolio selection returns lineups');
+      flush();
+    }).catch(function (e) { failed++; out.push('FAIL ' + e.message); flush(); });
+  } catch (e) {
+    failed++; out.push('FAIL exception ' + e.message); flush();
+  }
+});
+</script>
+</body>
+</html>

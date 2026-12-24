@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CourtEdge College Totals</title>
+<meta name="description" content="KenPom-powered CBB and CFB totals simulator with over/under edge, fair line, and quarter-Kelly sizing.">
+<link rel="stylesheet" href="../css/courtedge.css">
+</head>
+<body>
+<div class="wrap wide">
+  <header class="topnav" id="topnav"></header>
+  <h1><span class="spark">◆</span> College Totals Predictor</h1>
+  <p class="deck">Paste a KenPom ratings or Four Factors table, pick any two teams, and simulate the over/under with a possession-based game-flow model: Four Factors, overtime, late fouls, blowout clock-bleed, SOS regression, and CFB drives with college OT.</p>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1 · KenPom importer</h2>
+        <p class="hint" style="margin-top:0">Copy the ratings table from kenpom.com (tabs are fine) or upload a CSV export. Import Four Factors the same way and tick merge to attach eFG%, TO%, OR%, FTR, and 3PA/FGA.</p>
+        <textarea id="kpPaste" placeholder="Paste KenPom table here — Rk, Team, Conf, W-L, NetRtg/AdjEM, ORtg/AdjO, DRtg/AdjD, AdjT, SOS…"></textarea>
+        <div class="file-row">
+          <input type="file" id="kpFile" accept=".csv,.tsv,.txt,text/csv,text/plain">
+          <button class="btn ghost mini" id="kpImport" type="button">Import paste / file</button>
+          <button class="btn gold mini" id="kpSample" type="button">Load sample KenPom</button>
+        </div>
+        <div class="toggle"><input type="checkbox" id="kpMerge"><label for="kpMerge">Merge into currently loaded teams (use for Four Factors)</label></div>
+        <div class="chips" style="margin-top:8px"><span class="chip" id="teamCount">No KenPom teams loaded</span></div>
+        <div id="kpFeedback"></div>
+      </div>
+
+      <div class="card">
+        <h2>2 · Single-game analysis</h2>
+        <label class="fld" for="cSport">Sport</label>
+        <select id="cSport"><option value="CBB">College basketball</option><option value="CFB">College football</option></select>
+        <div id="cbbFields">
+          <div class="row2">
+            <div><label class="fld" for="awayTeam">Away / team A</label><select id="awayTeam"></select></div>
+            <div><label class="fld" for="homeTeam">Home / team B</label><select id="homeTeam"></select></div>
+          </div>
+          <div class="row2">
+            <div><label class="fld" for="awayInj">Away injury adj %</label><input type="number" id="awayInj" value="0" step="0.5"></div>
+            <div><label class="fld" for="homeInj">Home injury adj %</label><input type="number" id="homeInj" value="0" step="0.5"></div>
+          </div>
+          <div class="row2">
+            <div><label class="fld" for="awayRest">Away rest days</label><input type="number" id="awayRest" value="2" min="0" max="8"></div>
+            <div><label class="fld" for="homeRest">Home rest days</label><input type="number" id="homeRest" value="2" min="0" max="8"></div>
+          </div>
+        </div>
+        <div id="cfbFields" class="hidden">
+          <div class="row2">
+            <div><label class="fld" for="awayName">Away team</label><input type="text" id="awayName" value="Texas"></div>
+            <div><label class="fld" for="homeName">Home team</label><input type="text" id="homeName" value="Georgia"></div>
+          </div>
+          <div class="row2">
+            <div><label class="fld" for="awayPlays">Away plays/game</label><input type="number" id="awayPlays" value="68"></div>
+            <div><label class="fld" for="homePlays">Home plays/game</label><input type="number" id="homePlays" value="66"></div>
+          </div>
+          <div class="row2">
+            <div><label class="fld" for="awayOff">Away off YPP</label><input type="number" id="awayOff" value="6.4" step="0.1"></div>
+            <div><label class="fld" for="homeOff">Home off YPP</label><input type="number" id="homeOff" value="6.1" step="0.1"></div>
+          </div>
+          <div class="row2">
+            <div><label class="fld" for="awayDef">Away def YPP allowed</label><input type="number" id="awayDef" value="4.9" step="0.1"></div>
+            <div><label class="fld" for="homeDef">Home def YPP allowed</label><input type="number" id="homeDef" value="4.7" step="0.1"></div>
+          </div>
+          <div class="row2">
+            <div><label class="fld" for="awayRZ">Away red-zone TD rate</label><input type="number" id="awayRZ" value="0.64" step="0.01"></div>
+            <div><label class="fld" for="homeRZ">Home red-zone TD rate</label><input type="number" id="homeRZ" value="0.62" step="0.01"></div>
+          </div>
+          <div class="row3">
+            <div><label class="fld" for="weather">Weather</label><select id="weather"><option>clear</option><option>rain</option><option>snow</option><option>dome</option></select></div>
+            <div><label class="fld" for="wind">Wind mph</label><input type="number" id="wind" value="6"></div>
+            <div><label class="fld" for="precip">Precip in</label><input type="number" id="precip" value="0" step="0.1"></div>
+          </div>
+        </div>
+        <div class="row3">
+          <div><label class="fld" for="marketTotal">Market total</label><input type="number" id="marketTotal" value="160.5" step="0.5"></div>
+          <div><label class="fld" for="spread">Spread (home)</label><input type="number" id="spread" value="-4.5" step="0.5"></div>
+          <div><label class="fld" for="odds">Odds</label><input type="number" id="odds" value="-110"></div>
+        </div>
+        <div class="row2">
+          <div><label class="fld" for="site">Site</label><select id="site"><option value="home">Home</option><option value="away">Away</option><option value="neutral">Neutral</option></select></div>
+          <div><label class="fld" for="sims">Simulations</label><select id="sims"><option>1000</option><option>2000</option><option selected>3000</option><option>5000</option></select></div>
+        </div>
+        <div class="row2">
+          <div><label class="fld" for="seed">Seed</label><input type="number" id="seed" value="2026"></div>
+          <div class="toggle" style="margin-top:28px"><input type="checkbox" id="useSeed" checked><label for="useSeed">Use reproducible seed</label></div>
+        </div>
+        <div class="file-row">
+          <button class="btn primary" id="runGame" type="button" style="width:auto">Simulate game</button>
+          <button class="btn gold mini" id="loadPreset" type="button">Preset matchup</button>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>3 · Batch slate</h2>
+        <p class="hint" style="margin-top:0">Paste CSV with columns sport, away, home, marketTotal, spread, site. CBB names must match the imported KenPom teams.</p>
+        <textarea id="batchInput" placeholder="sport,away,home,marketTotal,spread,site"></textarea>
+        <div class="file-row">
+          <button class="btn ghost mini" id="loadBatch" type="button">Load sample slate</button>
+          <button class="btn sky mini" id="runBatch" type="button">Simulate slate</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Imported teams</h2>
+        <input type="search" id="teamSearch" placeholder="Search teams">
+        <div id="teamTable" style="margin-top:10px"><div class="empty">Import a KenPom table to populate teams.</div></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="summary" id="summary"></div>
+        <p id="signalLine" class="hint"></p>
+        <div class="chart-wrap"><canvas class="chart" id="distChart"></canvas></div>
+        <div id="factorArea" style="margin-top:14px"></div>
+        <div id="ladderArea" style="margin-top:14px"></div>
+        <div id="batchArea" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    College Totals is a model, not a sportsbook. KenPom data stays in your browser. CourtEdge Labs · For entertainment. Not financial advice. If gambling is a problem, call 1-800-GAMBLER.
+  </footer>
+</div>
+<script src="../js/core.js"></script>
+<script src="../js/kenpom.js"></script>
+<script src="../js/samples.js"></script>
+<script src="../js/college-engine.js"></script>
+<script src="../js/nav.js"></script>
+<script src="../js/college-ui.js"></script>
+</body>
+</html>
